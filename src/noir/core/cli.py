@@ -339,6 +339,131 @@ def swarm_list() -> None:
     _print_text("")
 
 
+# ---- Personal Secretary Commands ----
+
+@main.group()
+def secretary() -> None:
+    """Manage daily agenda, routines, and reminders."""
+    pass
+
+
+@secretary.command("agenda")
+def secretary_agenda() -> None:
+    """View today's comprehensive personal agenda and briefing."""
+    from backend.auth.manager import AuthManager
+    from noir.secretary.manager import SecretaryManager
+    owner = AuthManager().get_owner()
+    mgr = SecretaryManager()
+    agenda = mgr.get_daily_agenda(owner["user_id"])
+
+    _print_text(f"\n[bold cyan]{SYSTEM_NAME} Personal Secretary Briefing:[/bold cyan]")
+    _print_text(f"[italic]{agenda['briefing']}[/italic]\n")
+
+    if agenda["routines"]:
+        _print_text("[bold yellow]Daily Routines:[/bold yellow]")
+        for r in agenda["routines"]:
+            _print_text(f"  • [{r['time_of_day']}] {r['title']} ({r['recurrence']})")
+        _print_text("")
+
+    if agenda["reminders"]:
+        _print_text("[bold red]Pending Reminders & Deadlines:[/bold red]")
+        for rm in agenda["reminders"]:
+            _print_text(f"  • [Due: {rm['due_at']}] [{rm['priority'].upper()}] {rm['message']}")
+        _print_text("")
+
+
+@secretary.command("remind")
+@click.argument("message")
+@click.option("--due", required=True, help="Due time/date e.g. 2026-11-28 20:00")
+@click.option("--priority", default="normal", help="Priority: low, normal, high")
+def secretary_remind(message: str, due: str, priority: str) -> None:
+    """Add a new personal reminder."""
+    from backend.auth.manager import AuthManager
+    from noir.secretary.manager import SecretaryManager
+    owner = AuthManager().get_owner()
+    mgr = SecretaryManager()
+    rem = mgr.add_reminder(owner["user_id"], message=message, due_at=due, priority=priority)
+    _print_text(f"[green]Reminder scheduled ({rem['reminder_id']}):[/green] '{message}' due at {due}")
+
+
+@secretary.command("routine")
+@click.argument("title")
+@click.option("--time", required=True, help="Time of day e.g. 06:30")
+@click.option("--recurrence", default="daily", help="Recurrence: daily, weekdays, weekends")
+def secretary_routine(title: str, time: str, recurrence: str) -> None:
+    """Register a recurring daily routine."""
+    from backend.auth.manager import AuthManager
+    from noir.secretary.manager import SecretaryManager
+    owner = AuthManager().get_owner()
+    mgr = SecretaryManager()
+    rtn = mgr.add_routine(owner["user_id"], title=title, time_of_day=time, recurrence=recurrence)
+    _print_text(f"[green]Routine established ({rtn['routine_id']}):[/green] '{title}' at {time}")
+
+
+# ---- HSC Science Study Management Commands ----
+
+@main.group()
+def study() -> None:
+    """Manage HSC Science syllabus, formula vault, and problem drills."""
+    pass
+
+
+@study.command("formulas")
+@click.argument("query", default="")
+@click.option("--subject", default=None, help="Filter by Physics, Chemistry, Higher Mathematics, Biology")
+def study_formulas(query: str, subject: Optional[str]) -> None:
+    """Search the HSC Science Formula Vault with LaTeX expressions."""
+    from noir.study.formula_vault import HSCFormulaVault
+    vault = HSCFormulaVault()
+    results = vault.search(query=query, subject=subject)
+
+    _print_text(f"\n[bold cyan]HSC Formula Vault Matches ({len(results)}):[/bold cyan]\n")
+    for f in results:
+        _print_text(f"[bold magenta][{f['subject']} — {f['chapter']}][/bold magenta] [bold white]{f['title']}[/bold white]")
+        _print_text(f"  LaTeX: {f['latex_expression']}")
+        if f["description"]:
+            _print_text(f"  Note: {f['description']}")
+        _print_text("")
+
+
+@study.command("progress")
+def study_progress() -> None:
+    """Display overall HSC Science syllabus mastery progress."""
+    from noir.study.syllabus import HSCSyllabusTracker
+    tracker = HSCSyllabusTracker()
+    progress = tracker.get_progress_overview()
+
+    _print_text(f"\n[bold cyan]HSC Science Syllabus Progress Overview:[/bold cyan]\n")
+    if HAS_RICH and console:
+        table = Table(title="HSC Science Mastery", border_style="green")
+        table.add_column("Subject", style="bold white")
+        table.add_column("Tracked Topics", justify="center")
+        table.add_column("Average Mastery", justify="center", style="bold yellow")
+        for subj, stats in progress.items():
+            table.add_row(subj, str(stats["total_topics"]), f"{stats['avg_mastery_percent']}%")
+        console.print(table)
+    else:
+        for subj, stats in progress.items():
+            print(f"• {subj}: {stats['total_topics']} topics | {stats['avg_mastery_percent']}% mastery")
+    _print_text("")
+
+
+@study.command("revise")
+@click.option("--subject", default=None, help="Filter by subject")
+@click.option("--limit", default=5, help="Number of revision targets")
+def study_revise(subject: Optional[str], limit: int) -> None:
+    """List high-priority spaced-repetition revision topics."""
+    from noir.study.syllabus import HSCSyllabusTracker
+    tracker = HSCSyllabusTracker()
+    queue = tracker.get_spaced_repetition_queue(subject=subject, limit=limit)
+
+    _print_text(f"\n[bold cyan]Spaced-Repetition High-Priority Revision Queue ({len(queue)}):[/bold cyan]\n")
+    for q in queue:
+        mastery_pct = round(q["mastery_score"] * 100, 1)
+        _print_text(f"  • [bold red][{mastery_pct}% Mastery][/bold red] [{q['subject']} P{q['paper']} - {q['chapter']}] {q['title']}")
+    _print_text("")
+
+
 @main.command()
 @click.option("--host", default="127.0.0.1", help="API host interface")
 @click.option("--port", default=8000, help="API server port")

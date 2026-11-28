@@ -15,6 +15,10 @@ DEFAULT_SCOPES = [
     "tasks:write",
     "memory:read",
     "memory:write",
+    "secretary:read",
+    "secretary:write",
+    "study:read",
+    "study:write",
 ]
 ADMIN_SCOPES = [
     "admin",
@@ -26,6 +30,10 @@ ADMIN_SCOPES = [
     "tasks:write",
     "memory:read",
     "memory:write",
+    "secretary:read",
+    "secretary:write",
+    "study:read",
+    "study:write",
     "device:sync",
 ]
 

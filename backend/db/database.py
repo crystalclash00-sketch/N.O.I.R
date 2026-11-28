@@ -32,6 +32,14 @@ class Database:
         conn.execute("PRAGMA foreign_keys=ON;")
         return conn
 
+    def connection(self) -> sqlite3.Connection:
+        """Alias for get_connection supporting context manager protocol."""
+        return self.get_connection()
+
+    def initialize(self) -> None:
+        """Public alias to initialize or migrate database schema."""
+        self._init_db()
+
     def _init_db(self) -> None:
         """Initialize the core database schema."""
         with self.get_connection() as conn:
@@ -195,6 +203,88 @@ class Database:
                 """
             )
 
+            # 11. Secretary Routines Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS secretary_routines (
+                    routine_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    recurrence TEXT NOT NULL DEFAULT 'daily',
+                    time_of_day TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """
+            )
+
+            # 12. Secretary Reminders Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS secretary_reminders (
+                    reminder_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    due_at TIMESTAMP NOT NULL,
+                    is_completed INTEGER NOT NULL DEFAULT 0,
+                    priority TEXT NOT NULL DEFAULT 'normal',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """
+            )
+
+            # 13. HSC Syllabus Topics Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS hsc_syllabus_topics (
+                    topic_id TEXT PRIMARY KEY,
+                    subject TEXT NOT NULL,
+                    paper INTEGER NOT NULL DEFAULT 1,
+                    chapter TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    difficulty TEXT NOT NULL DEFAULT 'medium',
+                    mastery_score REAL NOT NULL DEFAULT 0.0,
+                    last_revised_at TIMESTAMP,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+
+            # 14. HSC Formula Vault Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS hsc_formula_vault (
+                    formula_id TEXT PRIMARY KEY,
+                    subject TEXT NOT NULL,
+                    chapter TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    latex_expression TEXT NOT NULL,
+                    variables_json TEXT NOT NULL DEFAULT '{}',
+                    description TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+
+            # 15. HSC Study Sessions Log Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS hsc_study_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    topic_id TEXT,
+                    duration_minutes INTEGER NOT NULL,
+                    notes TEXT,
+                    score REAL,
+                    logged_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """
+            )
+
             # Seed default owner user if table is empty
             cursor = conn.execute("SELECT COUNT(*) as count FROM users;")
             if cursor.fetchone()["count"] == 0:
@@ -205,3 +295,15 @@ class Database:
                     """
                 )
             conn.commit()
+
+
+_global_db: Optional[Database] = None
+
+
+def get_database(db_path: Optional[Path] = None) -> Database:
+    """Return singleton or initialized Database instance."""
+    global _global_db
+    if _global_db is None or db_path is not None:
+        _global_db = Database(db_path=db_path)
+    return _global_db
+

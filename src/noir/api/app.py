@@ -8,10 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from noir.core.version import SYSTEM_NAME, __version__
 from noir.core.config import NoirConfig
 from backend.api.middleware import FirstPartyAuthMiddleware
+from backend.auth.manager import AuthManager
+from backend.db.database import Database
 from backend.api.v1.router import v1_router
 
 
-def create_app(config: NoirConfig | None = None) -> FastAPI:
+def create_app(config: NoirConfig | None = None, db: Database | None = None) -> FastAPI:
     """Create and configure the N.O.I.R. FastAPI application."""
     cfg = config or NoirConfig.load()
 
@@ -24,6 +26,9 @@ def create_app(config: NoirConfig | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
 
+    if db is not None:
+        app.state.db = db
+
     # 1. CORS Middleware
     app.add_middleware(
         CORSMiddleware,
@@ -35,7 +40,8 @@ def create_app(config: NoirConfig | None = None) -> FastAPI:
 
     # 2. First-Party Authentication & Security Audit Middleware
     if cfg.api.enable_auth:
-        app.add_middleware(FirstPartyAuthMiddleware)
+        auth_mgr = AuthManager(db=db) if db is not None else None
+        app.add_middleware(FirstPartyAuthMiddleware, auth_manager=auth_mgr)
 
     # 3. Mount Versioned First-Party Routes
     app.include_router(v1_router)

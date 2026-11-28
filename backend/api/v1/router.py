@@ -13,6 +13,8 @@ from backend.api.v1.routes_sync import router as sync_router
 from backend.api.v1.routes_memory import router as memory_router
 from backend.api.v1.routes_agents import router as agents_router
 from backend.api.v1.routes_swarm import router as swarm_router
+from backend.api.v1.routes_secretary import router as secretary_router
+from backend.api.v1.routes_study import router as study_router
 
 v1_router = APIRouter(prefix="/api/v1")
 
@@ -25,5 +27,7 @@ v1_router.include_router(sync_router, tags=["Cross-Device Sync"])
 v1_router.include_router(memory_router, tags=["Persistent Memory"])
 v1_router.include_router(agents_router, tags=["Specialized Agents"])
 v1_router.include_router(swarm_router, tags=["Asynchronous Task Swarm"])
+v1_router.include_router(secretary_router, tags=["Personal Secretary & Daily Agenda"])
+v1_router.include_router(study_router, tags=["HSC Science Study Management"])
 
 __all__ = ["v1_router"]
