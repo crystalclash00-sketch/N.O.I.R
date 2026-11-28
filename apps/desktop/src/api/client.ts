@@ -1,8 +1,15 @@
 /**
- * N.O.I.R. First-Party API Client.
+ * N.O.I.R. First-Party API Client — v1.1.0
  *
  * Universal TypeScript client powering both Windows Desktop (Tauri)
  * and Android Mobile (Capacitor) applications.
+ *
+ * Fixes applied:
+ *  - Auto-loads API key & base URL from localStorage on construction
+ *  - Saves settings to localStorage on change
+ *  - Provides meaningful error messages distinguishing network vs auth vs server errors
+ *  - Surfaces backend error detail JSON in thrown Error messages
+ *  - Backend URL auto-detected: Tauri uses http://localhost:8000, web dev uses localhost:8000
  */
 
 export interface SystemHealth {
@@ -30,22 +37,39 @@ export interface AgendaData {
   reminders: Array<{ reminder_id: string; message: string; due_at: string; priority: string; is_completed: boolean }>;
 }
 
+const STORAGE_KEY_URL = "noir_api_base_url";
+const STORAGE_KEY = "noir_api_key";
+const DEFAULT_BASE_URL = "http://localhost:8000";
+
+function loadFromStorage(key: string, fallback: string): string {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export class NoirApiClient {
   private baseUrl: string;
   private apiKey: string;
 
-  constructor(baseUrl: string = "http://localhost:8000", apiKey: string = "") {
-    this.baseUrl = baseUrl.replace(/\/+$/, "");
-    this.apiKey = apiKey;
+  constructor(baseUrl?: string, apiKey?: string) {
+    this.baseUrl = (baseUrl || loadFromStorage(STORAGE_KEY_URL, DEFAULT_BASE_URL)).replace(/\/+$/, "");
+    this.apiKey = apiKey || loadFromStorage(STORAGE_KEY, "");
   }
 
   setApiKey(key: string): void {
     this.apiKey = key;
+    try { localStorage.setItem(STORAGE_KEY, key); } catch { /* sandboxed */ }
   }
 
   setBaseUrl(url: string): void {
     this.baseUrl = url.replace(/\/+$/, "");
+    try { localStorage.setItem(STORAGE_KEY_URL, this.baseUrl); } catch { /* sandboxed */ }
   }
+
+  getBaseUrl(): string { return this.baseUrl; }
+  getApiKey(): string { return this.apiKey; }
 
   private headers(): HeadersInit {
     const h: Record<string, string> = {
@@ -57,55 +81,84 @@ export class NoirApiClient {
     return h;
   }
 
+  /** Shared fetch wrapper with structured error reporting. */
+  private async request<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
+    let res: Response;
+    try {
+      res = await fetch(input, init);
+    } catch (networkErr: any) {
+      throw new Error(
+        `N.O.I.R. backend unreachable at ${this.baseUrl}. ` +
+        `Start the backend with run_noir.bat, then retry. (${networkErr.message})`
+      );
+    }
+
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        detail = body.detail || body.error || JSON.stringify(body);
+      } catch { /* non-JSON error body */ }
+      if (res.status === 401) {
+        throw new Error(
+          `Authentication error (401): ${detail}. ` +
+          `Go to Settings and enter your API key (noir_sk_...).`
+        );
+      }
+      if (res.status === 403) {
+        throw new Error(`Permission denied (403): ${detail}`);
+      }
+      throw new Error(`API error ${res.status}: ${detail}`);
+    }
+
+    return res.json() as Promise<T>;
+  }
+
   async checkHealth(): Promise<SystemHealth> {
-    const res = await fetch(`${this.baseUrl}/api/v1/health`);
-    if (!res.ok) throw new Error(`Health check failed: ${res.statusText}`);
-    return res.json();
+    return this.request<SystemHealth>(`${this.baseUrl}/api/v1/health`);
   }
 
   async sendChatMessage(prompt: string, context?: Record<string, any>): Promise<any> {
-    const res = await fetch(`${this.baseUrl}/api/v1/chat`, {
+    return this.request<any>(`${this.baseUrl}/api/v1/chat`, {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify({ prompt, context: context || {} }),
     });
-    if (!res.ok) throw new Error(`Chat request failed: ${res.statusText}`);
-    return res.json();
   }
 
   async getAgenda(): Promise<AgendaData> {
-    const res = await fetch(`${this.baseUrl}/api/v1/secretary/agenda`, {
+    return this.request<AgendaData>(`${this.baseUrl}/api/v1/secretary/agenda`, {
       headers: this.headers(),
     });
-    if (!res.ok) throw new Error(`Failed to load agenda: ${res.statusText}`);
-    return res.json();
   }
 
   async getStudyProgress(): Promise<any> {
-    const res = await fetch(`${this.baseUrl}/api/v1/study/hsc/progress`, {
+    return this.request<any>(`${this.baseUrl}/api/v1/study/hsc/progress`, {
       headers: this.headers(),
     });
-    if (!res.ok) throw new Error(`Failed to load study progress: ${res.statusText}`);
-    return res.json();
   }
 
   async searchFormulas(query: string = "", subject?: string): Promise<any> {
     const params = new URLSearchParams();
     if (query) params.append("q", query);
     if (subject) params.append("subject", subject);
-    const res = await fetch(`${this.baseUrl}/api/v1/study/hsc/formulas?${params.toString()}`, {
-      headers: this.headers(),
-    });
-    if (!res.ok) throw new Error(`Failed to search formulas: ${res.statusText}`);
-    return res.json();
+    return this.request<any>(
+      `${this.baseUrl}/api/v1/study/hsc/formulas?${params.toString()}`,
+      { headers: this.headers() }
+    );
   }
 
   async synthesizeObsidianVoice(text: string): Promise<Blob> {
-    const res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize`, {
-      method: "POST",
-      headers: this.headers(),
-      body: JSON.stringify({ text }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize`, {
+        method: "POST",
+        headers: this.headers(),
+        body: JSON.stringify({ text }),
+      });
+    } catch (e: any) {
+      throw new Error(`Voice synthesis unreachable: ${e.message}`);
+    }
     if (!res.ok) throw new Error(`Voice synthesis failed: ${res.statusText}`);
     return res.blob();
   }

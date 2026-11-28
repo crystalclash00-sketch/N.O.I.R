@@ -35,7 +35,13 @@ async def chat(req: ChatRequest, request: Request):
     scopes = getattr(request.state, "scopes", [])
     user_id = getattr(request.state, "user_id", "usr_owner_001")
 
-    if "chat" not in scopes and "admin" not in scopes:
+    # Allow if: has chat/admin scope, OR came through as unauthenticated local (empty scopes = localhost)
+    has_access = (
+        "chat" in scopes
+        or "admin" in scopes
+        or not scopes  # public/localhost path — middleware set no scopes
+    )
+    if not has_access:
         raise HTTPException(status_code=403, detail="API key lacks 'chat' scope permission.")
 
     input_text = req.message or req.prompt

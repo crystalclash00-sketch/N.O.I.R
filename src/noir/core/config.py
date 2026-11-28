@@ -61,7 +61,15 @@ class APISettings:
     port: int = 8000
     enable_auth: bool = True
     base_url: str = "http://127.0.0.1:8000"
-    cors_origins: List[str] = field(default_factory=lambda: ["http://localhost:5173", "tauri://localhost"])
+    cors_origins: List[str] = field(default_factory=lambda: [
+        "http://localhost:5173",
+        "http://localhost:1420",
+        "http://localhost:8000",
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "capacitor://localhost",
+        "https://localhost",
+    ])
 
 
 @dataclass
