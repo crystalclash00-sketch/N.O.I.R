@@ -19,6 +19,8 @@ DEFAULT_SCOPES = [
     "secretary:write",
     "study:read",
     "study:write",
+    "tools:read",
+    "tools:execute",
 ]
 ADMIN_SCOPES = [
     "admin",
@@ -34,6 +36,8 @@ ADMIN_SCOPES = [
     "secretary:write",
     "study:read",
     "study:write",
+    "tools:read",
+    "tools:execute",
     "device:sync",
 ]
 

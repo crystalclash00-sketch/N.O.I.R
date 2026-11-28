@@ -464,6 +464,71 @@ def study_revise(subject: Optional[str], limit: int) -> None:
     _print_text("")
 
 
+# ---- Autonomous System Tools & OS Sandbox Commands ----
+
+@main.group()
+def tools() -> None:
+    """Inspect and execute sandboxed autonomous system tools."""
+    pass
+
+
+@tools.command("list")
+def tools_list() -> None:
+    """List all registered system tools, categories, and permissions."""
+    from noir.tools.registry import get_default_tool_registry
+    registry = get_default_tool_registry()
+    tool_list = registry.list_tools()
+
+    _print_text(f"\n[bold cyan]{SYSTEM_NAME} Registered Autonomous Tools ({len(tool_list)}):[/bold cyan]\n")
+    if HAS_RICH and console:
+        table = Table(title="Autonomous System Tools", border_style="cyan")
+        table.add_column("Tool Name", style="bold green")
+        table.add_column("Category", style="cyan")
+        table.add_column("Description", style="white")
+        table.add_column("Required Permissions", style="dim")
+        for t in tool_list:
+            table.add_row(t["name"], t["category"], t["description"], ", ".join(t["required_permissions"]))
+        console.print(table)
+    else:
+        for t in tool_list:
+            print(f"[{t['name']}] ({t['category']}) - {t['description']} [Permissions: {', '.join(t['required_permissions'])}]")
+    _print_text("")
+
+
+@tools.command("exec")
+@click.argument("tool_name")
+@click.option("--params", default="{}", help="JSON string of parameter kwargs")
+def tools_exec(tool_name: str, params: str) -> None:
+    """Execute a sandboxed system tool by name."""
+    import json
+    import asyncio
+    from noir.tools.registry import get_default_tool_registry
+
+    try:
+        kwargs = json.loads(params)
+    except Exception as e:
+        _print_text(f"[bold red]Failed to parse params JSON:[/bold red] {e}")
+        return
+
+    registry = get_default_tool_registry()
+    result = asyncio.run(registry.execute_tool(tool_name, **kwargs))
+
+    if result.success:
+        _print_text(f"\n[bold green]Tool '{tool_name}' Executed Successfully:[/bold green]")
+        if isinstance(result.data, dict):
+            for k, v in result.data.items():
+                if k != "content":
+                    _print_text(f"  • {k}: {v}")
+                else:
+                    preview = v[:200] + ("..." if len(v) > 200 else "")
+                    _print_text(f"  • content: {preview}")
+        else:
+            _print_text(f"  {result.data}")
+    else:
+        _print_text(f"\n[bold red]Tool '{tool_name}' Failed:[/bold red] {result.error}")
+    _print_text("")
+
+
 @main.command()
 @click.option("--host", default="127.0.0.1", help="API host interface")
 @click.option("--port", default=8000, help="API server port")
