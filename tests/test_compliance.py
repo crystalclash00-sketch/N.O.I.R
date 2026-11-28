@@ -23,15 +23,18 @@ def test_zero_paid_codebase_audit():
     assert result["local_inference_verified"] is True
 
 
-def test_memory_guard_stress_rejection():
+def test_memory_guard_stress_rejection(monkeypatch):
     """Verify MemoryGuard strictly enforces 650MB safety reserve under tight RAM."""
     guard = MemoryGuard(reserve_mb=650.0)
 
-    # If system only has ~1.3 GB available, loading 1150 MB model + 650 MB reserve MUST be rejected
+    # Simulate tight host memory (~1.2 GB / 1200 MB available)
+    monkeypatch.setattr(guard, "get_available_memory_mb", lambda: 1200.0)
+
+    # Loading 1150 MB model requires 1150 + 650 = 1800 MB (> 1200 MB available) -> MUST reject (False)
     can_load = guard.can_load_model("qwen2.5:1.5b", required_ram_mb=1150.0)
     assert can_load is False
 
-    # Tiny 0.5b model (350 MB) should be evaluated safely
+    # Tiny 0.5b model (350 MB) requires 350 + 650 = 1000 MB (<= 1200 MB available) -> MUST accept (True)
     can_load_tiny = guard.can_load_model("qwen2.5:0.5b", required_ram_mb=350.0)
     assert can_load_tiny is True
 
