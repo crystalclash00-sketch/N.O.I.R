@@ -11,6 +11,8 @@ from backend.api.v1.routes_models import router as models_router
 from backend.api.v1.routes_tasks import router as tasks_router
 from backend.api.v1.routes_sync import router as sync_router
 from backend.api.v1.routes_memory import router as memory_router
+from backend.api.v1.routes_agents import router as agents_router
+from backend.api.v1.routes_swarm import router as swarm_router
 
 v1_router = APIRouter(prefix="/api/v1")
 
@@ -21,5 +23,7 @@ v1_router.include_router(models_router, tags=["Model Management"])
 v1_router.include_router(tasks_router, tags=["Personal Secretary & Tasks"])
 v1_router.include_router(sync_router, tags=["Cross-Device Sync"])
 v1_router.include_router(memory_router, tags=["Persistent Memory"])
+v1_router.include_router(agents_router, tags=["Specialized Agents"])
+v1_router.include_router(swarm_router, tags=["Asynchronous Task Swarm"])
 
 __all__ = ["v1_router"]

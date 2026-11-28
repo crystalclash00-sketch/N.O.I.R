@@ -273,6 +273,72 @@ def memory_search(query: str) -> None:
     _print_text("")
 
 
+# ---- Autonomous Agents & Swarm Commands ----
+
+@main.group()
+def agents() -> None:
+    """Manage and inspect N.O.I.R. Autonomous Master-of-Experts agents."""
+    pass
+
+
+@agents.command("list")
+def agents_list() -> None:
+    """List all registered autonomous agents and their capabilities."""
+    from noir.agents import get_default_agent_registry
+    registry = get_default_agent_registry()
+    agent_list = registry.list_agents()
+
+    _print_text(f"\n[bold cyan]{SYSTEM_NAME} Registered Autonomous Agents ({len(agent_list)}):[/bold cyan]\n")
+    if HAS_RICH and console:
+        table = Table(title="Autonomous Agents", border_style="magenta")
+        table.add_column("Agent ID", style="bold green")
+        table.add_column("Name", style="white")
+        table.add_column("Role", style="cyan")
+        table.add_column("Permissions", style="dim")
+        for a in agent_list:
+            table.add_row(a["agent_id"], a["name"], a["role"], ", ".join(a.get("permissions", [])))
+        console.print(table)
+    else:
+        for a in agent_list:
+            print(f"[{a['agent_id']}] {a['name']} ({a['role']}) - Permissions: {', '.join(a.get('permissions', []))}")
+    print()
+
+
+@main.group()
+def swarm() -> None:
+    """Manage N.O.I.R. Swarm DAG task pipelines."""
+    pass
+
+
+@swarm.command("plan")
+@click.argument("objective")
+def swarm_plan(objective: str) -> None:
+    """Decompose a high-level objective into a Swarm DAG using PlannerAgent."""
+    from noir.agents.planner import PlannerAgent
+    planner = PlannerAgent()
+    dag = planner.create_standard_plan(objective)
+
+    _print_text(f"\n[bold cyan]Decomposed DAG for objective:[/bold cyan] '{objective}' ({len(dag.nodes)} tasks)\n")
+    for nid, node in dag.nodes.items():
+        deps = f" (Depends on: {', '.join(node.depends_on)})" if node.depends_on else ""
+        _print_text(f"  • [bold]{nid}[/bold] -> Agent: [green]{node.agent_id}[/green] | Action: {node.action}{deps}")
+    _print_text("")
+
+
+@swarm.command("list")
+def swarm_list() -> None:
+    """List all swarm jobs stored in database."""
+    from backend.db.database import get_database
+    db = get_database()
+    with db.connection() as conn:
+        rows = conn.execute("SELECT job_id, objective, status, total_nodes, completed_nodes, created_at FROM swarm_jobs ORDER BY created_at DESC LIMIT 10;").fetchall()
+
+    _print_text(f"\n[bold cyan]Recent Swarm Jobs ({len(rows)}):[/bold cyan]\n")
+    for r in rows:
+        _print_text(f"  • [{r['job_id']}] {r['objective']} - Status: {r['status']} ({r['completed_nodes']}/{r['total_nodes']})")
+    _print_text("")
+
+
 @main.command()
 @click.option("--host", default="127.0.0.1", help="API host interface")
 @click.option("--port", default=8000, help="API server port")

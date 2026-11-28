@@ -1,4 +1,4 @@
-"""N.O.I.R. SQLite Database Engine & Migration Manager with Memory Tables."""
+"""N.O.I.R. SQLite Database Engine & Migration Manager with Swarm & Memory Tables."""
 
 from __future__ import annotations
 
@@ -127,7 +127,44 @@ class Database:
                 """
             )
 
-            # 7. Cross-Device Synchronization Queue Table
+            # 7. Asynchronous Swarm Jobs Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS swarm_jobs (
+                    job_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    dag_json TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    progress REAL NOT NULL DEFAULT 0.0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    completed_at TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """
+            )
+
+            # 8. Swarm Task Nodes Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS swarm_task_nodes (
+                    node_id TEXT PRIMARY KEY,
+                    job_id TEXT NOT NULL,
+                    agent_id TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    dependencies_json TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    result_json TEXT,
+                    error_text TEXT,
+                    started_at TIMESTAMP,
+                    finished_at TIMESTAMP,
+                    FOREIGN KEY (job_id) REFERENCES swarm_jobs(job_id) ON DELETE CASCADE
+                );
+                """
+            )
+
+            # 9. Cross-Device Synchronization Queue Table
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS sync_queue (
@@ -142,7 +179,7 @@ class Database:
                 """
             )
 
-            # 8. Security Audit Log Table
+            # 10. Security Audit Log Table
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS audit_logs (
