@@ -90,7 +90,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android SDK Licenses & Install Required Packages
+      - name: Accept Android SDK Licenses
         run: |
           yes | sdkmanager --licenses || true
           sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
@@ -114,6 +114,7 @@ jobs:
       - name: Build Android Debug APK
         working-directory: apps/mobile/android
         run: |
+          yes | sdkmanager --licenses || true
           chmod +x gradlew || true
           ./gradlew assembleDebug || gradle assembleDebug
 
