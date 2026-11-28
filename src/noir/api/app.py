@@ -46,4 +46,11 @@ def create_app(config: NoirConfig | None = None, db: Database | None = None) -> 
     # 3. Mount Versioned First-Party Routes
     app.include_router(v1_router)
 
+    # 4. Mount Built Desktop Web UI if available
+    from pathlib import Path
+    from fastapi.staticfiles import StaticFiles
+    dist_dir = Path(__file__).resolve().parent.parent.parent.parent / "apps" / "desktop" / "dist"
+    if dist_dir.exists() and (dist_dir / "index.html").exists():
+        app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="desktop_ui")
+
     return app

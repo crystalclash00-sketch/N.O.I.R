@@ -31,12 +31,13 @@ if not exist ".venv\Scripts\python.exe" (
 echo [*] Running N.O.I.R. Doctor diagnostics...
 .\.venv\Scripts\python.exe -m noir.core.cli doctor
 
-:: 4. Launch First-Party Permanent API in background & CLI
+:: 4. Launch Options
 echo.
 echo =======================================================================
-echo   Launching N.O.I.R. Sovereign Gateway on http://127.0.0.1:8000
-echo   To launch Desktop GUI: cd apps\desktop ^&^& npm run tauri dev
-echo   To launch Interactive REPL: noir chat
+echo   N.O.I.R. Gateway Ready: http://127.0.0.1:8000
+echo   [1] To open Standalone Graphical App: run launch_desktop_app.bat
+echo   [2] To start Interactive Terminal REPL: .\.venv\Scripts\noir.exe chat
+echo   [3] Starting Gateway Server now...
 echo =======================================================================
 echo.
 

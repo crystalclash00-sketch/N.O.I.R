@@ -74,3 +74,12 @@ models/*.onnx
 !.env.example
 secrets.toml
 private_keys/
+
+# Android build outputs
+.gradle/
+build/
+*.apk
+*.aab
+apps/mobile/android/capacitor-cordova-android-plugins/
+apps/mobile/android/app/build/
+apps/mobile/android/.gradle/

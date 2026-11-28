@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Search, Award, Sparkles } from "lucide-react";
+import { Search, Award } from "lucide-react";
 import { api } from "../api/client";
 
 export const StudyView: React.FC = () => {

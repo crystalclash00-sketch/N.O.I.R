@@ -1,5 +1,5 @@
 import React from "react";
-import { Network, CheckCircle, Cpu } from "lucide-react";
+import { Network, Cpu } from "lucide-react";
 
 export const SwarmView: React.FC = () => {
   const agents = [

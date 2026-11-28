@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Key, Globe, Shield, RefreshCw } from "lucide-react";
+import { Key, Globe, Shield } from "lucide-react";
 import { api } from "../api/client";
 
 export const SettingsView: React.FC = () => {
