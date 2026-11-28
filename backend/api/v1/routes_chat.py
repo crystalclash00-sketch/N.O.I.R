@@ -18,7 +18,8 @@ router = APIRouter()
 
 
 class ChatRequest(BaseModel):
-    message: str
+    message: Optional[str] = None
+    prompt: Optional[str] = None
     stream: bool = False
     agent_id: Optional[str] = "orchestrator"
     session_id: Optional[str] = None
@@ -37,15 +38,19 @@ async def chat(req: ChatRequest, request: Request):
     if "chat" not in scopes and "admin" not in scopes:
         raise HTTPException(status_code=403, detail="API key lacks 'chat' scope permission.")
 
+    input_text = req.message or req.prompt
+    if not input_text:
+        raise HTTPException(status_code=400, detail="Either 'message' or 'prompt' must be provided.")
+
     # 1. Retrieve relevant memory facts to ground conversation
     grounding_context = ""
     if req.enable_memory:
         db = getattr(request.app.state, "db", None)
         store = MemoryStore(db=db)
         assembler = ContextAssembler(store=store)
-        grounding_context = assembler.assemble(query=req.message, user_id=user_id, top_k=3)
+        grounding_context = assembler.assemble(query=input_text, user_id=user_id, top_k=3)
 
-    effective_prompt = f"{grounding_context}\n\n{req.message}".strip() if grounding_context else req.message
+    effective_prompt = f"{grounding_context}\n\n{input_text}".strip() if grounding_context else input_text
 
     cognitive_router = CognitiveRouter()
 
@@ -86,6 +91,7 @@ async def chat(req: ChatRequest, request: Request):
     return {
         "agent": req.agent_id,
         "response": response.text,
+        "model": response.model,
         "model_used": response.model,
         "finish_reason": response.finish_reason,
         "memory_grounded": bool(grounding_context),

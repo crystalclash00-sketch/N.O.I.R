@@ -18,6 +18,7 @@ async def health_check():
         "system": SYSTEM_NAME,
         "version": __version__,
         "metrics": metrics,
+        "ram": metrics.get("ram", {}),
     }
 
 

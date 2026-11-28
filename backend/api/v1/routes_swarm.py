@@ -23,8 +23,9 @@ class NodeSchema(BaseModel):
 
 
 class SubmitJobRequest(BaseModel):
-    title: str
-    nodes: List[NodeSchema]
+    title: Optional[str] = None
+    objective: Optional[str] = None
+    nodes: Optional[List[NodeSchema]] = None
 
 
 @router.get("/swarm/jobs")
@@ -45,15 +46,24 @@ async def submit_job(req: SubmitJobRequest, request: Request, background_tasks: 
     if "admin" not in scopes and "swarm:manage" not in scopes:
         raise HTTPException(status_code=403, detail="Lacks 'swarm:manage' scope permission.")
 
-    dag = TaskDAG()
-    for nd in req.nodes:
-        dag.add_node(
-            node_id=nd.node_id,
-            agent_id=nd.agent_id,
-            action=nd.action,
-            parameters=nd.parameters,
-            depends_on=nd.depends_on,
-        )
+    if req.objective and not req.nodes:
+        from noir.agents.planner import PlannerAgent
+        planner = PlannerAgent()
+        dag = planner.create_standard_plan(req.objective)
+        job_title = req.title or req.objective
+    elif req.nodes:
+        dag = TaskDAG()
+        for nd in req.nodes:
+            dag.add_node(
+                node_id=nd.node_id,
+                agent_id=nd.agent_id,
+                action=nd.action,
+                parameters=nd.parameters,
+                depends_on=nd.depends_on,
+            )
+        job_title = req.title or "Custom Swarm Job"
+    else:
+        raise HTTPException(status_code=400, detail="Either 'objective' or 'nodes' must be provided.")
 
     try:
         dag.validate()
@@ -62,13 +72,29 @@ async def submit_job(req: SubmitJobRequest, request: Request, background_tasks: 
 
     db = getattr(request.app.state, "db", None)
     scheduler = SwarmScheduler(db=db)
-    job = scheduler.submit_job(user_id=user_id, title=req.title, dag=dag)
+    job = scheduler.submit_job(user_id=user_id, title=job_title, dag=dag)
 
     # Launch background asynchronous worker execution
     registry = get_default_agent_registry()._agents
     background_tasks.add_task(scheduler.execute_job, job["job_id"], user_id, registry)
 
-    return {"message": "Swarm job submitted and queued for execution.", "job": job}
+    return {
+        "message": "Swarm job submitted and queued for execution.",
+        "job": job,
+        "job_id": job["job_id"],
+        "title": job["title"],
+        "total_nodes": job["total_nodes"],
+        "nodes": {
+            nid: {
+                "node_id": nd.node_id,
+                "agent_id": nd.agent_id,
+                "action": nd.action,
+                "parameters": nd.parameters,
+                "depends_on": nd.depends_on,
+            }
+            for nid, nd in dag.nodes.items()
+        },
+    }
 
 
 @router.get("/swarm/jobs/{job_id}")
