@@ -116,7 +116,9 @@ jobs:
           ls -la "$SDK_ROOT/tools" "$SDK_ROOT/cmdline-tools"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build Desktop Web Assets for Mobile
         working-directory: apps/desktop
