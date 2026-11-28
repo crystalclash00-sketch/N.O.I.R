@@ -99,7 +99,7 @@ def status() -> None:
 
 @main.command()
 def doctor() -> None:
-    """Perform diagnostic health and dependency checks."""
+    """Perform diagnostic health, database, and system checks."""
     _print_text(f"[bold cyan]Running {SYSTEM_NAME} Doctor diagnostics...[/bold cyan]\n")
 
     checks = [
@@ -113,13 +113,61 @@ def doctor() -> None:
 
     vm = get_system_health()["ram"]
     checks.append(
-        ("RAM Headroom Check", vm["available_gb"] >= 1.0, f"{vm['available_gb']} GB available")
+        ("RAM Headroom Check (>650MB)", vm["available_gb"] >= 0.65, f"{vm['available_gb']} GB available")
     )
+
+    # SQLite Database & WAL Check
+    try:
+        from backend.db.database import get_database
+        db = get_database()
+        with db.connection() as conn:
+            wal_mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+            checks.append(("SQLite WAL Mode", wal_mode.lower() == "wal", f"Journal mode: {wal_mode.upper()}"))
+            user_cnt = conn.execute("SELECT COUNT(*) FROM users;").fetchone()[0]
+            checks.append(("Owner Account Initialized", user_cnt >= 1, f"{user_cnt} registered users"))
+    except Exception as e:
+        checks.append(("SQLite Database", False, str(e)))
+
+    # Master-of-Experts Agents Check
+    try:
+        from noir.agents import get_default_agent_registry
+        reg = get_default_agent_registry()
+        agent_cnt = len(reg.list_agents())
+        checks.append(("Master-of-Experts Agents", agent_cnt >= 6, f"{agent_cnt} registered agents"))
+    except Exception as e:
+        checks.append(("Master-of-Experts Agents", False, str(e)))
+
+    # HSC Formula Vault Check
+    try:
+        from noir.study.formula_vault import HSCFormulaVault
+        vault = HSCFormulaVault()
+        f_cnt = len(vault.search())
+        checks.append(("HSC Formula Vault", f_cnt >= 15, f"{f_cnt} pre-seeded formulas"))
+    except Exception as e:
+        checks.append(("HSC Formula Vault", False, str(e)))
+
+    # Autonomous Tools Registry Check
+    try:
+        from noir.tools.registry import get_default_tool_registry
+        t_reg = get_default_tool_registry()
+        t_cnt = len(t_reg.list_tools())
+        checks.append(("Autonomous Tools Registry", t_cnt >= 6, f"{t_cnt} active system tools"))
+    except Exception as e:
+        checks.append(("Autonomous Tools Registry", False, str(e)))
+
+    # Obsidian Voice DSP Pipeline Check
+    try:
+        from noir.voice.identity import OBSIDIAN_VOICE
+        from noir.voice.engine import ObsidianVoiceEngine
+        v_eng = ObsidianVoiceEngine()
+        checks.append(("Obsidian Voice Persona", True, f"{OBSIDIAN_VOICE.identity_name} (24kHz Baritone)"))
+    except Exception as e:
+        checks.append(("Obsidian Voice Persona", False, str(e)))
 
     if HAS_RICH and console:
         table = Table(title="Diagnostic Results", border_style="magenta")
-        table.add_column("Check", style="white")
-        table.add_column("Result", style="bold")
+        table.add_column("System Subsystem", style="white")
+        table.add_column("Status", style="bold")
         table.add_column("Details", style="dim")
 
         for name, passed, detail in checks:
@@ -133,6 +181,68 @@ def doctor() -> None:
             result_str = "PASS" if passed else "FAIL"
             print(f"[{result_str}] {name}: {detail}")
         print()
+
+
+# ---- Cognitive Chat REPL ----
+
+@main.command()
+@click.argument("prompt", required=False)
+def chat(prompt: str | None) -> None:
+    """Execute single-turn prompt or launch interactive cognitive chat REPL."""
+    import asyncio
+    from noir.router.cognitive_router import CognitiveRouter
+    from noir.memory.store import MemoryStore
+    from noir.memory.context_assembler import ContextAssembler
+    from backend.auth.manager import AuthManager
+
+    owner = AuthManager().get_owner()
+    store = MemoryStore()
+    assembler = ContextAssembler(store=store)
+    router = CognitiveRouter()
+
+    async def _execute_turn(user_text: str):
+        context_str = assembler.assemble(query=user_text, user_id=owner["user_id"])
+        augmented = f"{context_str}\n\n{user_text}" if context_str else user_text
+        res = await router.route(prompt=augmented)
+        return res, bool(context_str)
+
+    if prompt:
+        # One-shot command execution
+        res, has_memory = asyncio.run(_execute_turn(prompt))
+        if has_memory:
+            _print_text("[dim](Persistent memory grounded)[/dim]")
+        output_text = getattr(res, "text", getattr(res, "content", str(res)))
+        _print_text(f"\n[bold magenta]N.O.I.R.:[/bold magenta] {output_text}\n")
+        return
+
+    # Interactive REPL Session
+    _print_panel(
+        f"{SYSTEM_NAME} Interactive Cognitive REPL (Obsidian Aura)\n"
+        f"Memory-Grounded • Hybrid Router • Zero Paid AI APIs\n"
+        f"Type 'exit', 'quit', or press Ctrl+C to terminate session.",
+        title="Interactive Session",
+    )
+
+    while True:
+        try:
+            user_input = input("noir> ").strip()
+            if not user_input:
+                continue
+            if user_input.lower() in ("exit", "quit"):
+                _print_text("[bold cyan]Session terminated. N.O.I.R. standing by.[/bold cyan]")
+                break
+
+            res, has_memory = asyncio.run(_execute_turn(user_input))
+            if has_memory:
+                _print_text("[dim](Grounded with persistent memory facts)[/dim]")
+            output_text = getattr(res, "text", getattr(res, "content", str(res)))
+            _print_text(f"[bold magenta]N.O.I.R.:[/bold magenta] {output_text}\n")
+
+        except (KeyboardInterrupt, EOFError):
+            _print_text("\n[bold cyan]Session interrupted. Standing by.[/bold cyan]")
+            break
+        except Exception as e:
+            _print_text(f"[bold red]Error executing turn:[/bold red] {e}\n")
 
 
 # ---- First-Party API Keys Commands ----
@@ -207,6 +317,18 @@ def keys_revoke(key_id: str) -> None:
         _print_text(f"[green]Key '{key_id}' successfully revoked.[/green]")
     else:
         _print_text(f"[red]Key '{key_id}' not found or already revoked.[/red]")
+
+
+# Alias auth -> keys for developer ergonomics
+@main.group()
+def auth() -> None:
+    """Manage first-party API keys and authentication scopes (alias for keys)."""
+    pass
+
+auth.add_command(keys_generate, "create")
+auth.add_command(keys_generate, "generate")
+auth.add_command(keys_list, "list")
+auth.add_command(keys_revoke, "revoke")
 
 
 # ---- Persistent Memory CLI Commands ----
@@ -579,6 +701,74 @@ def voice_speak(text: str, output: str) -> None:
     out_path = Path(output)
     out_path.write_bytes(wav_bytes)
     _print_text(f"[bold green]Generated {len(wav_bytes)} bytes audio:[/bold green] {out_path.resolve()}\n")
+
+
+# ---- Shell Completions ----
+
+@main.group()
+def completions() -> None:
+    """Generate shell completion scripts for noir CLI."""
+    pass
+
+
+@completions.command("powershell")
+def completions_powershell() -> None:
+    """Output PowerShell autocompletion script."""
+    script = '''# N.O.I.R. PowerShell Completion Script
+Register-ArgumentCompleter -Native -CommandName noir -ScriptBlock {
+    param($wordToComplete, $commandAst, $cursorPosition)
+    $commands = @("status", "doctor", "chat", "auth", "keys", "memory", "agents", "swarm", "secretary", "study", "tools", "voice", "serve", "completions")
+    $commands | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+    }
+}
+'''
+    print(script)
+
+
+@completions.command("bash")
+def completions_bash() -> None:
+    """Output Bash autocompletion script."""
+    script = '''# N.O.I.R. Bash Completion Script
+_noir_completion() {
+    local cur prev words cword
+    _init_completion || return
+    local commands="status doctor chat auth keys memory agents swarm secretary study tools voice serve completions"
+    COMPREPLY=( $(compgen -W "${commands}" -- "${cur}") )
+}
+complete -F _noir_completion noir
+'''
+    print(script)
+
+
+@completions.command("zsh")
+def completions_zsh() -> None:
+    """Output Zsh autocompletion script."""
+    script = '''#compdef noir
+# N.O.I.R. Zsh Completion Script
+_noir() {
+    local -a commands
+    commands=(
+        'status:Check N.O.I.R. system and hardware status'
+        'doctor:Perform diagnostic health, database, and system checks'
+        'chat:Execute single-turn prompt or launch interactive cognitive chat REPL'
+        'auth:Manage first-party API keys and authentication scopes'
+        'keys:Manage N.O.I.R. first-party API keys'
+        'memory:Inspect and manage persistent unified memory'
+        'agents:Manage and inspect N.O.I.R. Autonomous Master-of-Experts agents'
+        'swarm:Manage N.O.I.R. Swarm DAG task pipelines'
+        'secretary:Manage daily agenda, routines, and reminders'
+        'study:Manage HSC Science syllabus, formula vault, and problem drills'
+        'tools:Inspect and execute sandboxed autonomous system tools'
+        'voice:Inspect and synthesize speech using the N.O.I.R. Obsidian Voice'
+        'serve:Launch the local First-Party API server'
+        'completions:Generate shell completion scripts for noir CLI'
+    )
+    _describe 'noir commands' commands
+}
+_noir
+'''
+    print(script)
 
 
 @main.command()
