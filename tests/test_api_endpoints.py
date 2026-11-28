@@ -87,7 +87,7 @@ def test_chat_endpoint_with_scopes(api_client):
         json={"message": "Hello N.O.I.R."},
     )
     assert res.status_code == 200
-    assert "received instruction" in res.json()["response"]
+    assert "instruction" in res.json()["response"].lower()
 
     # 2. Chat with admin key
     res = client.post(

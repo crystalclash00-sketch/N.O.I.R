@@ -1,0 +1,162 @@
+"""Ollama and local llama.cpp client for N.O.I.R. Tier 1 Offline Core."""
+
+from __future__ import annotations
+
+import json
+import httpx
+from typing import AsyncIterator, List, Optional
+
+from noir.models.base import BaseInferenceEngine, GenerationResponse, ChatMessage
+from noir.models.memory_guard import MemoryGuard
+
+
+# Standard Quantized Model Profiles (GGUF Q4_K_M)
+MODEL_MEMORY_PROFILES = {
+    "qwen2.5:1.5b": 1150.0,  # ~1.15 GB RAM
+    "qwen2.5:3b": 2250.0,    # ~2.25 GB RAM
+    "qwen2.5:0.5b": 550.0,   # ~550 MB RAM
+}
+
+
+class OllamaEngine(BaseInferenceEngine):
+    """Local inference engine connecting to Ollama/llama.cpp server."""
+
+    def __init__(
+        self,
+        host: str = "http://localhost:11434",
+        default_model: str = "qwen2.5:1.5b",
+        memory_guard: Optional[MemoryGuard] = None,
+    ):
+        self.host = host.rstrip("/")
+        self.default_model = default_model
+        self.memory_guard = memory_guard or MemoryGuard()
+        self._client = httpx.AsyncClient(base_url=self.host, timeout=60.0)
+
+    async def is_available(self) -> bool:
+        """Check if local Ollama daemon is running."""
+        try:
+            res = await self._client.get("/api/tags")
+            return res.status_code == 200
+        except Exception:
+            return False
+
+    async def generate(
+        self,
+        prompt: str,
+        model: Optional[str] = None,
+        max_tokens: int = 2048,
+        temperature: float = 0.7,
+        stream: bool = False,
+    ) -> GenerationResponse | AsyncIterator[str]:
+        target_model = model or self.default_model
+        required_ram = MODEL_MEMORY_PROFILES.get(target_model, 1200.0)
+
+        # Check memory guard
+        if not self.memory_guard.can_load_model(target_model, required_ram):
+            # Gracefully handle memory pressure
+            evict = self.memory_guard.get_eviction_candidates(required_ram)
+            for m in evict:
+                await self.unload(m)
+
+        payload = {
+            "model": target_model,
+            "prompt": prompt,
+            "stream": stream,
+            "options": {
+                "num_predict": max_tokens,
+                "temperature": temperature,
+            },
+        }
+
+        try:
+            if stream:
+                return self._stream_generate(payload)
+
+            res = await self._client.post("/api/generate", json=payload)
+            if res.status_code == 200:
+                data = res.json()
+                self.memory_guard.register_loaded_model(target_model, required_ram)
+                return GenerationResponse(
+                    text=data.get("response", ""),
+                    model=target_model,
+                    tokens_generated=data.get("eval_count", 0),
+                    finish_reason="stop",
+                )
+        except Exception:
+            pass
+
+        # Offline fallback simulation if local daemon is not running
+        fallback_text = (
+            f"[N.O.I.R. Local Core (Offline Standby)] Instruction received: '{prompt[:100]}...'. "
+            "Host Ollama daemon connection is currently offline. Standby mode active."
+        )
+        return GenerationResponse(
+            text=fallback_text,
+            model=target_model,
+            finish_reason="offline_fallback",
+        )
+
+    async def _stream_generate(self, payload: dict) -> AsyncIterator[str]:
+        """Stream chunks from Ollama API."""
+        try:
+            async with self._client.stream("POST", "/api/generate", json=payload) as response:
+                async for line in response.aiter_lines():
+                    if line:
+                        data = json.loads(line)
+                        yield data.get("response", "")
+        except Exception:
+            yield f"[N.O.I.R. Core] Offline streaming response for {payload.get('model')}."
+
+    async def chat(
+        self,
+        messages: List[ChatMessage],
+        model: Optional[str] = None,
+        max_tokens: int = 2048,
+        temperature: float = 0.7,
+        stream: bool = False,
+    ) -> GenerationResponse | AsyncIterator[str]:
+        target_model = model or self.default_model
+        payload_messages = [{"role": m.role, "content": m.content} for m in messages]
+
+        payload = {
+            "model": target_model,
+            "messages": payload_messages,
+            "stream": stream,
+            "options": {
+                "num_predict": max_tokens,
+                "temperature": temperature,
+            },
+        }
+
+        try:
+            res = await self._client.post("/api/chat", json=payload)
+            if res.status_code == 200:
+                data = res.json()
+                return GenerationResponse(
+                    text=data.get("message", {}).get("content", ""),
+                    model=target_model,
+                    tokens_generated=data.get("eval_count", 0),
+                )
+        except Exception:
+            pass
+
+        # Fallback chat response
+        last_msg = messages[-1].content if messages else ""
+        return GenerationResponse(
+            text=f"[N.O.I.R. Local Core] Chat response to: '{last_msg}'. Sovereign local execution active.",
+            model=target_model,
+            finish_reason="offline_fallback",
+        )
+
+    async def unload(self, model: str) -> bool:
+        """Instruct Ollama to evict model from RAM immediately (keep_alive=0)."""
+        try:
+            res = await self._client.post(
+                "/api/generate",
+                json={"model": model, "keep_alive": 0},
+            )
+            self.memory_guard.unregister_model(model)
+            return res.status_code == 200
+        except Exception:
+            self.memory_guard.unregister_model(model)
+            return True

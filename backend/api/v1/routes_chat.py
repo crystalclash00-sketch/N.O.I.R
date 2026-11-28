@@ -1,4 +1,4 @@
-"""Chat and Real-Time Inference Routes."""
+"""Chat and Real-Time Inference Routes powered by the Cognitive Router."""
 
 from __future__ import annotations
 
@@ -9,6 +9,9 @@ from pydantic import BaseModel
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import StreamingResponse
 
+from noir.models.base import ChatMessage
+from noir.router.cognitive_router import CognitiveRouter
+
 router = APIRouter()
 
 
@@ -17,39 +20,60 @@ class ChatRequest(BaseModel):
     stream: bool = False
     agent_id: Optional[str] = "orchestrator"
     session_id: Optional[str] = None
+    force_tier: Optional[int] = None
+    consensus: bool = False
+    consent_external: bool = False
 
 
 @router.post("/chat")
 async def chat(req: ChatRequest, request: Request):
-    """Conversational endpoint supporting SSE streaming and standard responses."""
+    """Conversational endpoint routing through the Cognitive Router."""
     scopes = getattr(request.state, "scopes", [])
     if "chat" not in scopes and "admin" not in scopes:
         raise HTTPException(status_code=403, detail="API key lacks 'chat' scope permission.")
 
+    cognitive_router = CognitiveRouter()
+
+    # Streaming mode
     if req.stream:
         async def event_generator():
-            # Initial acknowledgement event
             yield f"data: {json.dumps({'event': 'start', 'agent': req.agent_id})}\n\n"
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.02)
 
-            # Simulated streaming token chunks for first-party API verification
-            response_chunks = [
-                f"[{req.agent_id.upper()}] ",
-                "N.O.I.R. cognitive core active. ",
-                f"Processed instruction: '{req.message}'. ",
-                "Local sovereign execution complete.",
-            ]
-            for chunk in response_chunks:
+            # Route through Cognitive Router
+            response = await cognitive_router.route(
+                prompt=req.message,
+                user_consented_external=req.consent_external,
+                force_tier=req.force_tier,
+                request_consensus=req.consensus,
+            )
+
+            # Stream chunks
+            words = response.text.split(" ")
+            for i in range(0, len(words), 3):
+                chunk = " ".join(words[i : i + 3]) + " "
                 yield f"data: {json.dumps({'event': 'token', 'chunk': chunk})}\n\n"
-                await asyncio.sleep(0.02)
+                await asyncio.sleep(0.01)
 
-            yield f"data: {json.dumps({'event': 'done'})}\n\n"
+            yield f"data: {json.dumps({'event': 'done', 'model': response.model})}\n\n"
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
 
+    # Non-streaming mode
+    try:
+        response = await cognitive_router.route(
+            prompt=req.message,
+            user_consented_external=req.consent_external,
+            force_tier=req.force_tier,
+            request_consensus=req.consensus,
+        )
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+
     return {
         "agent": req.agent_id,
-        "response": f"N.O.I.R. core received instruction: '{req.message}'. Execution succeeded via first-party API.",
-        "model_used": "qwen2.5:1.5b",
+        "response": response.text,
+        "model_used": response.model,
+        "finish_reason": response.finish_reason,
         "zero_paid_api": True,
     }
