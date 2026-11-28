@@ -116,16 +116,21 @@ class NoirConfig:
 
         try:
             import tomllib
+            import dataclasses
             with open(config_path, "rb") as f:
                 data = tomllib.load(f)
+
+            def _filter_dataclass(target_cls, d: Dict[str, Any]) -> Dict[str, Any]:
+                valid_fields = {f.name for f in dataclasses.fields(target_cls)}
+                return {k: v for k, v in d.items() if k in valid_fields}
             
             return cls(
-                system=SystemSettings(**data.get("system", {})),
-                engine=EngineSettings(**data.get("engine", {})),
-                api=APISettings(**data.get("api", {})),
-                memory=MemorySettings(**data.get("memory", {})),
-                voice=VoiceSettings(**data.get("voice", {})),
-                swarm=SwarmSettings(**data.get("swarm", {})),
+                system=SystemSettings(**_filter_dataclass(SystemSettings, data.get("system", {}))),
+                engine=EngineSettings(**_filter_dataclass(EngineSettings, data.get("engine", {}))),
+                api=APISettings(**_filter_dataclass(APISettings, data.get("api", {}))),
+                memory=MemorySettings(**_filter_dataclass(MemorySettings, data.get("memory", {}))),
+                voice=VoiceSettings(**_filter_dataclass(VoiceSettings, data.get("voice", {}))),
+                swarm=SwarmSettings(**_filter_dataclass(SwarmSettings, data.get("swarm", {}))),
             )
         except Exception:
             return cls()

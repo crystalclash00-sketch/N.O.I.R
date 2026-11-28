@@ -1,0 +1,49 @@
+# N.O.I.R. Production Hardening Configuration Profile
+# Zero Paid AI APIs • Strictly Sovereign • 650MB Safety Reserve Enforced
+
+[system]
+name = "N.O.I.R."
+cli_name = "noir"
+environment = "production"
+security_mode = "strict"          # Enforces API scopes, signature auth & path sandboxing
+log_level = "INFO"
+
+[api]
+host = "127.0.0.1"
+port = 8000
+enable_auth = true               # Mandatory First-Party Bearer Auth
+cors_origins = [
+    "http://localhost:1420",     # Tauri Desktop Host
+    "https://tauri.localhost",   # Tauri Production Webview
+    "capacitor://localhost"      # Android Mobile Webview
+]
+
+[engine]
+default = "ollama"
+default_model = "qwen2.5:1.5b"
+fallback_model = "qwen2.5:0.5b"
+enable_cloud_fallback = false    # Enforces Zero Paid AI APIs
+safety_reserve_mb = 650.0        # Physical host RAM safety reserve
+
+[router]
+tier1_local_enabled = true
+tier2_cloud_connectors_enabled = false
+tier3_consensus_enabled = false
+user_consent_required_for_tier2 = true
+
+[swarm]
+max_workers = 2                  # Restricts concurrent subagents on Ryzen 5 5600G
+execution_timeout_seconds = 120
+
+[memory]
+similarity_threshold = 0.05
+top_k = 5
+embedding_dimensions = 384
+deterministic_cpu_only = true
+
+[voice]
+identity = "N.O.I.R. Obsidian Voice"
+sample_rate = 24000
+f0_pitch_semitones = -2.5
+speaking_rate = 0.95
+zero_paid_api = true
