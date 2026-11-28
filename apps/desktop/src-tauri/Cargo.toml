@@ -4,10 +4,16 @@ version = "1.0.0"
 description = "N.O.I.R. Desktop Host (Windows Tauri v2)"
 authors = ["N.O.I.R. Autonomous Engineering"]
 edition = "2021"
+default-run = "noir-desktop"
 
 [lib]
 name = "noir_desktop_lib"
+path = "src/lib.rs"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "noir-desktop"
+path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2.0.0", features = [] }
