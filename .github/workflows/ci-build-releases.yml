@@ -88,24 +88,30 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: '11076708'
-          packages: tools platform-tools platforms;android-34 build-tools;34.0.0
+          packages: cmdline-tools;latest platform-tools platforms;android-34 build-tools;34.0.0
 
       - name: Accept Android SDK Licenses & Verify SDK Tools
         run: |
-          yes | sdkmanager --licenses || true
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager --install \
-            "tools" \
             "cmdline-tools;latest" \
             "platform-tools" \
             "platforms;android-34" \
-            "build-tools;34.0.0" || true
-          yes | sdkmanager --licenses || true
+            "build-tools;34.0.0"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          if [ ! -d "$SDK_ROOT/tools" ] && [ -d "$SDK_ROOT/cmdline-tools/latest" ]; then
-            ln -s "$SDK_ROOT/cmdline-tools/latest" "$SDK_ROOT/tools"
+          if [ ! -d "$SDK_ROOT/tools" ]; then
+            if [ -d "$SDK_ROOT/cmdline-tools/latest" ]; then
+              ln -s "$SDK_ROOT/cmdline-tools/latest" "$SDK_ROOT/tools"
+            else
+              CMDLINE_DIR=$(find "$SDK_ROOT/cmdline-tools" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+              if [ -n "$CMDLINE_DIR" ]; then
+                ln -s "$CMDLINE_DIR" "$SDK_ROOT/tools"
+              fi
+            fi
           fi
           ls -la "$SDK_ROOT/tools" "$SDK_ROOT/cmdline-tools"
 
