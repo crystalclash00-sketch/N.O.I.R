@@ -21,6 +21,8 @@ DEFAULT_SCOPES = [
     "study:write",
     "tools:read",
     "tools:execute",
+    "voice:synthesize",
+    "voice:transcribe",
 ]
 ADMIN_SCOPES = [
     "admin",
@@ -38,6 +40,8 @@ ADMIN_SCOPES = [
     "study:write",
     "tools:read",
     "tools:execute",
+    "voice:synthesize",
+    "voice:transcribe",
     "device:sync",
 ]
 

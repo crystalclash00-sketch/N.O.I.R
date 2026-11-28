@@ -529,6 +529,58 @@ def tools_exec(tool_name: str, params: str) -> None:
     _print_text("")
 
 
+# ---- Original Neural Voice (Obsidian Voice) Commands ----
+
+@main.group()
+def voice() -> None:
+    """Inspect and synthesize speech using the N.O.I.R. Obsidian Voice."""
+    pass
+
+
+@voice.command("info")
+def voice_info() -> None:
+    """Display N.O.I.R. Obsidian Voice profile, acoustic metrics, and timbre settings."""
+    from noir.voice.identity import OBSIDIAN_VOICE
+
+    _print_text(f"\n[bold cyan]Voice Identity:[/bold cyan] {OBSIDIAN_VOICE.identity_name}")
+    _print_text(f"[bold cyan]Vocal Archetype:[/bold cyan] {OBSIDIAN_VOICE.vocal_archetype}")
+    _print_text(f"[bold cyan]Cadence Style:[/bold cyan] {OBSIDIAN_VOICE.cadence}\n")
+
+    if HAS_RICH and console:
+        table = Table(title="Obsidian Voice Acoustic Profile", border_style="cyan")
+        table.add_column("Parameter", style="bold white")
+        table.add_column("Configured Value", style="bold green")
+        table.add_column("Acoustic Purpose", style="dim")
+        table.add_row("Fundamental Pitch (F0)", f"{OBSIDIAN_VOICE.pitch_semitones} semitones", "Deepened baritone authority")
+        table.add_row("Speaking Cadence Rate", f"{OBSIDIAN_VOICE.speaking_rate}x", "Calm, deliberate pacing")
+        table.add_row("Low-Shelf Resonance", f"+{OBSIDIAN_VOICE.low_shelf_boost_db} dB @ {OBSIDIAN_VOICE.low_shelf_freq_hz} Hz", "Chest warmth & obsidian presence")
+        table.add_row("Presence Articulation", f"+{OBSIDIAN_VOICE.presence_boost_db} dB @ {OBSIDIAN_VOICE.presence_freq_hz} Hz", "Intelligible consonants & clarity")
+        table.add_row("Dynamics Compression", f"{OBSIDIAN_VOICE.compression_ratio}:1 @ {OBSIDIAN_VOICE.compression_threshold_db} dB", "Controlled broadcast authority")
+        table.add_row("Output Sample Rate", f"{OBSIDIAN_VOICE.sample_rate_hz} Hz ({OBSIDIAN_VOICE.bit_depth}-bit)", "Broadcast studio format")
+        console.print(table)
+    else:
+        for k, v in OBSIDIAN_VOICE.to_dict().items():
+            print(f"  • {k}: {v}")
+    _print_text("")
+
+
+@voice.command("speak")
+@click.argument("text")
+@click.option("--output", default="obsidian_speech.wav", help="Output WAV filepath")
+def voice_speak(text: str, output: str) -> None:
+    """Synthesize text into a playable WAV audio file with the Obsidian Baritone timbre."""
+    from pathlib import Path
+    from noir.voice.engine import ObsidianVoiceEngine
+
+    engine = ObsidianVoiceEngine()
+    _print_text(f"[bold cyan]Synthesizing with {engine.profile.identity_name}...[/bold cyan]")
+    wav_bytes = engine.synthesize(text)
+
+    out_path = Path(output)
+    out_path.write_bytes(wav_bytes)
+    _print_text(f"[bold green]Generated {len(wav_bytes)} bytes audio:[/bold green] {out_path.resolve()}\n")
+
+
 @main.command()
 @click.option("--host", default="127.0.0.1", help="API host interface")
 @click.option("--port", default=8000, help="API server port")
