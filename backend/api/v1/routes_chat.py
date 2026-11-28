@@ -1,4 +1,4 @@
-"""Chat and Real-Time Inference Routes powered by the Cognitive Router."""
+"""Chat and Real-Time Inference Routes powered by the Cognitive Router and Memory Grounding."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from fastapi.responses import StreamingResponse
 
 from noir.models.base import ChatMessage
 from noir.router.cognitive_router import CognitiveRouter
+from noir.memory.store import MemoryStore
+from noir.memory.context_assembler import ContextAssembler
 
 router = APIRouter()
 
@@ -23,14 +25,27 @@ class ChatRequest(BaseModel):
     force_tier: Optional[int] = None
     consensus: bool = False
     consent_external: bool = False
+    enable_memory: bool = True
 
 
 @router.post("/chat")
 async def chat(req: ChatRequest, request: Request):
-    """Conversational endpoint routing through the Cognitive Router."""
+    """Conversational endpoint routing through the Cognitive Router with Memory Grounding."""
     scopes = getattr(request.state, "scopes", [])
+    user_id = getattr(request.state, "user_id", "usr_owner_001")
+
     if "chat" not in scopes and "admin" not in scopes:
         raise HTTPException(status_code=403, detail="API key lacks 'chat' scope permission.")
+
+    # 1. Retrieve relevant memory facts to ground conversation
+    grounding_context = ""
+    if req.enable_memory:
+        db = getattr(request.app.state, "db", None)
+        store = MemoryStore(db=db)
+        assembler = ContextAssembler(store=store)
+        grounding_context = assembler.assemble(query=req.message, user_id=user_id, top_k=3)
+
+    effective_prompt = f"{grounding_context}\n\n{req.message}".strip() if grounding_context else req.message
 
     cognitive_router = CognitiveRouter()
 
@@ -40,15 +55,13 @@ async def chat(req: ChatRequest, request: Request):
             yield f"data: {json.dumps({'event': 'start', 'agent': req.agent_id})}\n\n"
             await asyncio.sleep(0.02)
 
-            # Route through Cognitive Router
             response = await cognitive_router.route(
-                prompt=req.message,
+                prompt=effective_prompt,
                 user_consented_external=req.consent_external,
                 force_tier=req.force_tier,
                 request_consensus=req.consensus,
             )
 
-            # Stream chunks
             words = response.text.split(" ")
             for i in range(0, len(words), 3):
                 chunk = " ".join(words[i : i + 3]) + " "
@@ -62,7 +75,7 @@ async def chat(req: ChatRequest, request: Request):
     # Non-streaming mode
     try:
         response = await cognitive_router.route(
-            prompt=req.message,
+            prompt=effective_prompt,
             user_consented_external=req.consent_external,
             force_tier=req.force_tier,
             request_consensus=req.consensus,
@@ -75,5 +88,6 @@ async def chat(req: ChatRequest, request: Request):
         "response": response.text,
         "model_used": response.model,
         "finish_reason": response.finish_reason,
+        "memory_grounded": bool(grounding_context),
         "zero_paid_api": True,
     }

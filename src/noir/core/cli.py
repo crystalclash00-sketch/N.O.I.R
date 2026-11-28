@@ -1,4 +1,4 @@
-"""N.O.I.R. Command Line Interface (CLI) with First-Party API Key Management."""
+"""N.O.I.R. Command Line Interface (CLI) with Memory & API Key Management."""
 
 from __future__ import annotations
 
@@ -135,7 +135,7 @@ def doctor() -> None:
         print()
 
 
-# ---- First-Party API Keys CLI Commands ----
+# ---- First-Party API Keys Commands ----
 
 @main.group()
 def keys() -> None:
@@ -144,9 +144,9 @@ def keys() -> None:
 
 
 @keys.command("generate")
-@click.option("--name", required=True, help="Friendly key label (e.g. 'Android Phone', 'CLI')")
-@click.option("--scopes", default="chat,tasks:read,tasks:write", help="Comma-separated permission scopes")
-@click.option("--expires", type=int, default=None, help="Expiration in days (optional)")
+@click.option("--name", required=True, help="Friendly key label")
+@click.option("--scopes", default="chat,tasks:read,tasks:write,memory:read,memory:write", help="Permission scopes")
+@click.option("--expires", type=int, default=None, help="Expiration in days")
 def keys_generate(name: str, scopes: str, expires: int | None) -> None:
     """Generate a new first-party scoped API key."""
     from backend.auth.manager import AuthManager
@@ -182,11 +182,10 @@ def keys_list() -> None:
         table.add_column("Name", style="white")
         table.add_column("Scopes", style="magenta")
         table.add_column("Status", style="bold")
-        table.add_column("Created", style="dim")
 
         for k in active_keys:
             status_str = "[red]Revoked[/red]" if k["revoked"] else "[green]Active[/green]"
-            table.add_row(k["key_id"], k["name"], ", ".join(k["scopes"]), status_str, k["created_at"])
+            table.add_row(k["key_id"], k["name"], ", ".join(k["scopes"]), status_str)
         console.print(table)
     else:
         print("\n--- First-Party API Keys ---")
@@ -208,6 +207,70 @@ def keys_revoke(key_id: str) -> None:
         _print_text(f"[green]Key '{key_id}' successfully revoked.[/green]")
     else:
         _print_text(f"[red]Key '{key_id}' not found or already revoked.[/red]")
+
+
+# ---- Persistent Memory CLI Commands ----
+
+@main.group()
+def memory() -> None:
+    """Inspect and manage persistent unified memory."""
+    pass
+
+
+@memory.command("list")
+@click.option("--category", default=None, help="Filter by category (preference, study, routine, project)")
+def memory_list(category: str | None) -> None:
+    """List stored memory facts."""
+    from noir.memory.store import MemoryStore
+    from backend.auth.manager import AuthManager
+    owner = AuthManager().get_owner()
+    store = MemoryStore()
+    facts = store.list_facts(user_id=owner["user_id"], category=category)
+
+    if HAS_RICH and console:
+        table = Table(title="Persistent Memory Facts", border_style="magenta")
+        table.add_column("ID", style="cyan")
+        table.add_column("Category", style="magenta")
+        table.add_column("Content", style="white")
+        table.add_column("Source", style="dim")
+
+        for f in facts:
+            table.add_row(f["fact_id"], f["category"], f["content"], f["source"])
+        console.print(table)
+    else:
+        print("\n--- Persistent Memory Facts ---")
+        for f in facts:
+            print(f"[{f['category']}] ({f['fact_id']}) {f['content']} [Source: {f['source']}]")
+        print()
+
+
+@memory.command("add")
+@click.option("--content", required=True, help="Memory content to store")
+@click.option("--category", default="preference", help="Fact category")
+def memory_add(content: str, category: str) -> None:
+    """Add a new memory fact."""
+    from noir.memory.store import MemoryStore
+    from backend.auth.manager import AuthManager
+    owner = AuthManager().get_owner()
+    store = MemoryStore()
+    fact = store.add_fact(user_id=owner["user_id"], content=content, category=category)
+    _print_text(f"[green]Memory fact added ({fact['fact_id']}):[/green] {content}")
+
+
+@memory.command("search")
+@click.argument("query")
+def memory_search(query: str) -> None:
+    """Search memory using semantic vector similarity."""
+    from noir.memory.store import MemoryStore
+    from backend.auth.manager import AuthManager
+    owner = AuthManager().get_owner()
+    store = MemoryStore()
+    results = store.search_facts(query=query, user_id=owner["user_id"], top_k=5)
+
+    _print_text(f"\n[bold cyan]Semantic Search Results for:[/bold cyan] '{query}'\n")
+    for r in results:
+        _print_text(f"  • [Score: {r['score']}] [{r['category']}] {r['content']}")
+    _print_text("")
 
 
 @main.command()

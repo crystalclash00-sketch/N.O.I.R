@@ -10,6 +10,7 @@ from backend.api.v1.routes_chat import router as chat_router
 from backend.api.v1.routes_models import router as models_router
 from backend.api.v1.routes_tasks import router as tasks_router
 from backend.api.v1.routes_sync import router as sync_router
+from backend.api.v1.routes_memory import router as memory_router
 
 v1_router = APIRouter(prefix="/api/v1")
 
@@ -19,5 +20,6 @@ v1_router.include_router(chat_router, tags=["Chat & Inference"])
 v1_router.include_router(models_router, tags=["Model Management"])
 v1_router.include_router(tasks_router, tags=["Personal Secretary & Tasks"])
 v1_router.include_router(sync_router, tags=["Cross-Device Sync"])
+v1_router.include_router(memory_router, tags=["Persistent Memory"])
 
 __all__ = ["v1_router"]

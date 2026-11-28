@@ -1,4 +1,4 @@
-"""N.O.I.R. SQLite Database Engine & Migration Manager."""
+"""N.O.I.R. SQLite Database Engine & Migration Manager with Memory Tables."""
 
 from __future__ import annotations
 
@@ -98,7 +98,36 @@ class Database:
                 """
             )
 
-            # 5. Cross-Device Synchronization Queue Table
+            # 5. Persistent Memory Facts Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS memory_facts (
+                    fact_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    category TEXT NOT NULL DEFAULT 'preference',
+                    content TEXT NOT NULL,
+                    source TEXT NOT NULL DEFAULT 'chat',
+                    confidence REAL NOT NULL DEFAULT 1.0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """
+            )
+
+            # 6. Memory Vector Embeddings Table
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS memory_embeddings (
+                    fact_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    embedding_json TEXT NOT NULL,
+                    FOREIGN KEY (fact_id) REFERENCES memory_facts(fact_id) ON DELETE CASCADE
+                );
+                """
+            )
+
+            # 7. Cross-Device Synchronization Queue Table
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS sync_queue (
@@ -113,7 +142,7 @@ class Database:
                 """
             )
 
-            # 6. Security Audit Log Table
+            # 8. Security Audit Log Table
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS audit_logs (
