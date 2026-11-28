@@ -1,4 +1,4 @@
-"""N.O.I.R. Command Line Interface (CLI) with graceful fallback."""
+"""N.O.I.R. Command Line Interface (CLI) with First-Party API Key Management."""
 
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ def _print_text(text: str) -> None:
     if HAS_RICH and console:
         console.print(text)
     else:
-        # Strip simple rich markup tags for clean console output
         import re
         clean = re.sub(r"\[/?[\w\s=]+\]", "", text)
         print(clean)
@@ -134,6 +133,81 @@ def doctor() -> None:
             result_str = "PASS" if passed else "FAIL"
             print(f"[{result_str}] {name}: {detail}")
         print()
+
+
+# ---- First-Party API Keys CLI Commands ----
+
+@main.group()
+def keys() -> None:
+    """Manage N.O.I.R. first-party API keys."""
+    pass
+
+
+@keys.command("generate")
+@click.option("--name", required=True, help="Friendly key label (e.g. 'Android Phone', 'CLI')")
+@click.option("--scopes", default="chat,tasks:read,tasks:write", help="Comma-separated permission scopes")
+@click.option("--expires", type=int, default=None, help="Expiration in days (optional)")
+def keys_generate(name: str, scopes: str, expires: int | None) -> None:
+    """Generate a new first-party scoped API key."""
+    from backend.auth.manager import AuthManager
+    mgr = AuthManager()
+    owner = mgr.get_owner()
+    scope_list = [s.strip() for s in scopes.split(",")]
+    key_record = mgr.create_api_key(
+        user_id=owner["user_id"],
+        name=name,
+        scopes=scope_list,
+        expires_in_days=expires,
+    )
+
+    _print_text("\n[bold green]N.O.I.R. First-Party Scoped API Key Generated Successfully![/bold green]")
+    _print_text(f"Key ID: [cyan]{key_record['key_id']}[/cyan]")
+    _print_text(f"Name:   [white]{key_record['name']}[/white]")
+    _print_text(f"Scopes: [magenta]{', '.join(key_record['scopes'])}[/magenta]")
+    _print_text(f"\nAPI Key: [bold yellow]{key_record['api_key']}[/bold yellow]")
+    _print_text("[italic red]Warning: Save this key now! The raw key will never be shown again.[/italic red]\n")
+
+
+@keys.command("list")
+def keys_list() -> None:
+    """List active API keys."""
+    from backend.auth.manager import AuthManager
+    mgr = AuthManager()
+    owner = mgr.get_owner()
+    active_keys = mgr.list_keys(user_id=owner["user_id"])
+
+    if HAS_RICH and console:
+        table = Table(title="First-Party API Keys", border_style="cyan")
+        table.add_column("Key ID", style="cyan")
+        table.add_column("Name", style="white")
+        table.add_column("Scopes", style="magenta")
+        table.add_column("Status", style="bold")
+        table.add_column("Created", style="dim")
+
+        for k in active_keys:
+            status_str = "[red]Revoked[/red]" if k["revoked"] else "[green]Active[/green]"
+            table.add_row(k["key_id"], k["name"], ", ".join(k["scopes"]), status_str, k["created_at"])
+        console.print(table)
+    else:
+        print("\n--- First-Party API Keys ---")
+        for k in active_keys:
+            status_str = "REVOKED" if k["revoked"] else "ACTIVE"
+            print(f"[{status_str}] {k['key_id']} | {k['name']} | Scopes: {', '.join(k['scopes'])}")
+        print()
+
+
+@keys.command("revoke")
+@click.argument("key_id")
+def keys_revoke(key_id: str) -> None:
+    """Revoke an API key immediately."""
+    from backend.auth.manager import AuthManager
+    mgr = AuthManager()
+    owner = mgr.get_owner()
+    success = mgr.revoke_key(key_id=key_id, user_id=owner["user_id"])
+    if success:
+        _print_text(f"[green]Key '{key_id}' successfully revoked.[/green]")
+    else:
+        _print_text(f"[red]Key '{key_id}' not found or already revoked.[/red]")
 
 
 @main.command()

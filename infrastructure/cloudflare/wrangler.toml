@@ -1,0 +1,18 @@
+# Cloudflare Workers configuration for N.O.I.R. Edge Gateway
+name = "noir-edge-gateway"
+main = "worker.js"
+compatibility_date = "2026-03-01"
+
+[vars]
+NOIR_ENVIRONMENT = "production"
+
+# Optional Cloudflare D1 Database binding for zero-cost sync queue
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "noir-sync-db"
+# database_id = "your-d1-database-uuid"
+
+# Optional Cloudflare KV binding for PC heartbeat state
+# [[kv_namespaces]]
+# binding = "NOIR_KV"
+# id = "your-kv-namespace-id"

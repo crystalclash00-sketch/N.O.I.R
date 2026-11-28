@@ -19,17 +19,7 @@ keywords = [
     "multimodal",
     "zero-paid-api",
     "voice-assistant",
-    "neural-voice",
     "tauri",
-]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: Apache Software License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
 dependencies = [
@@ -52,23 +42,13 @@ dev = [
     "pytest-asyncio>=0.23.0",
     "ruff>=0.3.0",
 ]
-voice = [
-    "faster-whisper>=1.0.0",
-    "kokoro>=0.9.0",
-    "sounddevice>=0.4.6",
-    "numpy>=1.26.0",
-]
-memory = [
-    "fastembed>=0.2.0",
-]
 
 [project.scripts]
 noir = "noir.core.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/noir"]
+packages = ["src/noir", "backend"]
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]

@@ -6,37 +6,38 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from noir.core.version import SYSTEM_NAME, __version__
-from noir.core.health import get_system_health
+from noir.core.config import NoirConfig
+from backend.api.middleware import FirstPartyAuthMiddleware
+from backend.api.v1.router import v1_router
 
 
-def create_app() -> FastAPI:
+def create_app(config: NoirConfig | None = None) -> FastAPI:
     """Create and configure the N.O.I.R. FastAPI application."""
+    cfg = config or NoirConfig.load()
+
     app = FastAPI(
         title=f"{SYSTEM_NAME} First-Party API",
         version=__version__,
-        description="First-Party Permanent API for N.O.I.R. Autonomous Ecosystem",
+        description="First-Party Permanent API for N.O.I.R. Autonomous Multimodal Ecosystem",
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
     )
 
+    # 1. CORS Middleware
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=cfg.api.cors_origins + ["*"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
-    @app.get("/api/v1/health", tags=["System"])
-    async def health_check():
-        """Public health and diagnostic probe."""
-        health = get_system_health()
-        return {
-            "status": "healthy",
-            "system": SYSTEM_NAME,
-            "version": __version__,
-            "metrics": health,
-        }
+    # 2. First-Party Authentication & Security Audit Middleware
+    if cfg.api.enable_auth:
+        app.add_middleware(FirstPartyAuthMiddleware)
+
+    # 3. Mount Versioned First-Party Routes
+    app.include_router(v1_router)
 
     return app

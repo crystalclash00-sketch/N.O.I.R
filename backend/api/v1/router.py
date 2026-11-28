@@ -1,0 +1,23 @@
+"""N.O.I.R. Versioned API v1 Router Aggregator."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from backend.api.v1.routes_health import router as health_router
+from backend.api.v1.routes_auth import router as auth_router
+from backend.api.v1.routes_chat import router as chat_router
+from backend.api.v1.routes_models import router as models_router
+from backend.api.v1.routes_tasks import router as tasks_router
+from backend.api.v1.routes_sync import router as sync_router
+
+v1_router = APIRouter(prefix="/api/v1")
+
+v1_router.include_router(health_router, tags=["Health & System"])
+v1_router.include_router(auth_router, tags=["Authentication & Devices"])
+v1_router.include_router(chat_router, tags=["Chat & Inference"])
+v1_router.include_router(models_router, tags=["Model Management"])
+v1_router.include_router(tasks_router, tags=["Personal Secretary & Tasks"])
+v1_router.include_router(sync_router, tags=["Cross-Device Sync"])
+
+__all__ = ["v1_router"]
