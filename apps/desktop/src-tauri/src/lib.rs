@@ -14,25 +14,15 @@ struct BackendProcess(Mutex<Option<CommandChild>>);
 fn backend_log_path() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
+        .unwrap_or_else(|| std::env::temp_dir());
     base.join("N.O.I.R").join("logs").join("desktop-backend.log")
 }
 
 fn append_backend_log(log: &Arc<Mutex<std::fs::File>>, message: impl AsRef<str>) {
     if let Ok(mut file) = log.lock() {
-        let _ = writeln!(
-            file,
-            "{} {}",
-            chrono_like_timestamp(),
-            message.as_ref()
-        );
+        let _ = writeln!(file, "{:?} {}", std::time::SystemTime::now(), message.as_ref());
         let _ = file.flush();
     }
-}
-
-fn chrono_like_timestamp() -> String {
-    // Keep diagnostics dependency-free; the OS log file remains useful without a clock crate.
-    format!("{:?}", std::time::SystemTime::now())
 }
 
 fn backend_health_check(address: &SocketAddr) -> Result<bool, String> {
@@ -72,7 +62,10 @@ pub fn run() {
                     .create(true)
                     .append(true)
                     .open(&log_path)
-                    .map_err(|error| format!("cannot open backend log {}: {error}", log_path.display()))?;
+                    .map_err(|error| std::io::Error::new(
+                        std::io::ErrorKind::Other,
+                        format!("cannot open backend log {}: {error}", log_path.display()),
+                    ))?;
                 let log = Arc::new(Mutex::new(log_file));
                 append_backend_log(&log, "Desktop host starting backend initialization.");
 
@@ -105,7 +98,7 @@ pub fn run() {
                         }
                     }
                     Err(error) => {
-                        append_backend_log(&log, format!("ERROR: port 8000 is occupied by a non-N.O.I.R. or unhealthy listener: {error}"));
+                        append_backend_log(&log, format!("ERROR: port 8000 is occupied by an unhealthy listener: {error}"));
                     }
                 }
                 append_backend_log(&log, format!("Backend startup log: {}", log_path.display()));
