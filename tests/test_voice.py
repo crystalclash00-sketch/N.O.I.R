@@ -97,3 +97,44 @@ def test_fish_audio_rejects_invalid_text_and_speed(monkeypatch):
         FishAudioVoiceEngine(speed=1.5)
     with pytest.raises(ValueError):
         FishAudioVoiceEngine().synthesize("   ")
+
+
+def test_offline_stt_uses_real_model_and_returns_transcript():
+    from types import SimpleNamespace
+    from noir.voice.stt import OfflineSTTEngine
+
+    class FakeWhisper:
+        def transcribe(self, path, **kwargs):
+            assert __import__("pathlib").Path(path).read_bytes() == b"x" * 256
+            assert kwargs["vad_filter"] is True
+            return iter([
+                SimpleNamespace(text=" Hello"),
+                SimpleNamespace(text="N.O.I.R."),
+            ]), SimpleNamespace(language="en", language_probability=0.99, duration=1.4)
+
+    result = OfflineSTTEngine(model=FakeWhisper()).transcribe(b"x" * 256)
+    assert result["success"] is True
+    assert result["text"] == "Hello N.O.I.R."
+    assert result["language"] == "en"
+    assert result["offline"] is True
+
+
+def test_offline_stt_rejects_empty_and_oversized_audio():
+    from noir.voice.stt import OfflineSTTEngine
+    engine = OfflineSTTEngine(model=object())
+    assert engine.transcribe(b"")["success"] is False
+    assert "25 MB" in engine.transcribe(b"x" * (25 * 1024 * 1024 + 1))["error"]
+
+
+def test_offline_stt_reports_missing_optional_dependency(monkeypatch):
+    import builtins
+    from noir.voice.stt import OfflineSTTEngine, SpeechRecognitionUnavailable
+
+    original_import = builtins.__import__
+    def blocked(name, *args, **kwargs):
+        if name == "faster_whisper":
+            raise ImportError("not installed")
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", blocked)
+    with pytest.raises(SpeechRecognitionUnavailable, match="optional 'speech' extra"):
+        OfflineSTTEngine()._load_model()
