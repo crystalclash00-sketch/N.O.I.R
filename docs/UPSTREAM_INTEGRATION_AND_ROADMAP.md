@@ -93,16 +93,16 @@ Provider adapters must be individually tested for model names, streaming, tool c
 
 - The repository already contains a FastAPI backend, local Ollama chat route, local Kokoro ONNX TTS, optional ElevenLabs and Fish Audio adapters, a basic provider gateway, a curated skill registry, persistent memory components, and a React/Tauri/Capacitor client.
 - The local chat route can stream local Ollama tokens through SSE.
-- The current voice interaction is still turn-based: browser speech recognition is used where available, then a complete synthesized audio response is played.
-- The voice ID supplied by the project owner is a reference only. No exact clone is included.
+- Outgoing ElevenLabs Eldrin speech now uses the Flash v2.5 HTTP streaming endpoint. The desktop/mobile chat buffers completed sentences from the live LLM token stream and starts streamed TTS while later sentences are still being generated. The browser MediaSource player consumes MP3 chunks progressively where supported; local Kokoro is the visible fallback. Incoming microphone recognition remains browser SpeechRecognition and turn-based, so this is not yet a full-duplex speech-to-speech agent.
+- Eldrin is configured as the preferred ElevenLabs voice using its existing voice ID. The voice is accessed through the provider API; no local clone or downloaded speaker model is included. The backend key must be configured outside source control.
 - Screen capture, multimodal vision inference, Android MediaProjection, full-duplex audio, voice interruption, arbitrary computer control, and floating mobile overlays are not yet verified as working end-to-end.
 - A local model on an 8 GB RAM integrated-graphics PC cannot be assumed to match frontier cloud model quality or latency. Small quantized models and capability-aware fallback are required.
 
 ## Immediate engineering sequence
 
-1. Keep local Kokoro as the default voice engine and make cloud voice failure fall back to local speech with a visible notice.
-2. Add a voice diagnostics endpoint/UI that reports selected engine, local model readiness, credential presence (boolean only), and last error without returning secrets.
-3. Replace browser-only STT with an optional local streaming STT path and add VAD/interrupt controls.
+1. Replace sentence-by-sentence HTTP TTS requests with a persistent ElevenLabs text-input WebSocket session for smoother cross-sentence prosody and lower end-to-end latency.
+2. Replace browser-only STT with an optional local/realtime transcription path and add VAD, barge-in, and interruption controls.
+3. Test streamed playback and Eldrin voice access on Windows WebView2 and Android WebView devices; confirm account quota and voice permissions.
 4. Add typed provider capability metadata and real streaming adapters one provider at a time.
 5. Add permissioned screen capture and image-aware inference for Windows first, then Android MediaProjection.
 6. Add a sandboxed tool runtime and durable background task checkpoints.
@@ -113,6 +113,8 @@ Provider adapters must be individually tested for model names, streaming, tool c
 - No secret appears in source, logs, UI responses, crash reports or Git history.
 - Local mode works without provider keys after models are installed.
 - Provider failure never produces fabricated content or silently changes providers.
+- Voice streaming can be stopped immediately; if the provider is unavailable, local fallback is clearly labelled.
+- Backend diagnostics distinguish API health from local Ollama availability and report provider readiness without exposing secrets.
 - Voice playback can be interrupted and does not overlap previous audio.
 - Screen capture is visibly active and can be stopped immediately.
 - Each device-control tool has a permission boundary and an auditable result.
