@@ -24,7 +24,7 @@ export const SettingsView: React.FC = () => {
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1 flex items-center space-x-1.5"><Globe className="w-3.5 h-3.5 text-cyan-400" /><span>First-Party API Gateway URL</span></label>
           <input type="text" className="w-full bg-obsidian-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-slate-100 font-mono outline-none focus:border-purple-500" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <p className="text-[11px] text-slate-500 mt-1">On Android, localhost refers to the phone itself. Enter your PC LAN address (for example, http://192.168.1.20:8000) and keep the PC and backend running. For secure remote access, use a private HTTPS endpoint.</p>
+          <p className="text-[11px] text-slate-500 mt-1">On Android, localhost refers to the phone itself. Use a reachable HTTPS backend URL. The current Windows sidecar listens on 127.0.0.1 only, so direct PC-to-phone LAN access needs a separate, authenticated LAN mode that is not enabled yet.</p>
         </div>
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1 flex items-center space-x-1.5"><Key className="w-3.5 h-3.5 text-purple-400" /><span>Scoped Device API Key</span></label>
@@ -39,7 +39,7 @@ export const SettingsView: React.FC = () => {
       <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2"><AudioLines className="w-4 h-4 text-cyan-400" /> N.O.I.R. Voice Profile</h3>
-          <p className="text-[11px] text-slate-400 mt-1">Choose the neural speaker used by both the desktop and mobile interfaces. The voice runs on the connected N.O.I.R. backend.</p>
+          <p className="text-[11px] text-slate-400 mt-1">Choose the neural speaker for this device. The same voice controls are available in both desktop and mobile apps.</p>
         </div>
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1">Neural voice</label>
