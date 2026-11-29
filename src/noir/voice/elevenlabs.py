@@ -9,7 +9,7 @@ import os
 import httpx
 
 DEFAULT_ELEVENLABS_VOICE_ID = "6WwXjDDEMyNmFG95zycZ"  # Eldrin
-DEFAULT_ELEVENLABS_MODEL = "eleven_multilingual_v2"
+DEFAULT_ELEVENLABS_MODEL = "eleven_flash_v2_5"
 API_BASE = "https://api.elevenlabs.io/v1"
 
 
@@ -42,9 +42,9 @@ class ElevenLabsVoiceEngine:
             "text": clean,
             "model_id": self.model_id,
             "voice_settings": {
-                "stability": 0.55,
-                "similarity_boost": 0.75,
-                "style": 0.20,
+                "stability": 0.42,
+                "similarity_boost": 0.82,
+                "style": 0.15,
                 "use_speaker_boost": True,
                 "speed": self.speed,
             },
@@ -72,6 +72,51 @@ class ElevenLabsVoiceEngine:
         if not response.content:
             raise ElevenLabsUnavailable("ElevenLabs returned an empty audio response.")
         return response.content
+
+
+    async def stream(self, text: str):
+        """Yield MP3 chunks as ElevenLabs synthesizes the response."""
+        clean = " ".join(str(text).split())
+        if not clean:
+            raise ValueError("Text to speak cannot be empty.")
+        if len(clean) > 6000:
+            raise ValueError("Text is too long for one voice response (maximum 6000 characters).")
+        if not self.api_key:
+            raise ElevenLabsUnavailable(
+                "ElevenLabs is not configured. Set ELEVENLABS_API_KEY on the N.O.I.R. backend host."
+            )
+        payload = {
+            "text": clean,
+            "model_id": self.model_id,
+            "voice_settings": {
+                "stability": 0.42,
+                "similarity_boost": 0.82,
+                "style": 0.15,
+                "use_speaker_boost": True,
+                "speed": self.speed,
+            },
+        }
+        headers = {"xi-api-key": self.api_key, "Accept": "audio/mpeg"}
+        url = f"{API_BASE}/text-to-speech/{self.voice_id}/stream"
+        timeout = httpx.Timeout(45.0, connect=15.0)
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream("POST", url, json=payload, headers=headers) as response:
+                    response.raise_for_status()
+                    async for chunk in response.aiter_bytes():
+                        if chunk:
+                            yield chunk
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            if status in (401, 403):
+                raise ElevenLabsUnavailable(
+                    "ElevenLabs rejected the backend credentials or voice access. Check the API key and configured voice ID."
+                ) from exc
+            if status == 429:
+                raise ElevenLabsUnavailable("ElevenLabs rate limit or quota reached.") from exc
+            raise ElevenLabsUnavailable(f"ElevenLabs streaming synthesis failed with HTTP {status}.") from exc
+        except httpx.HTTPError as exc:
+            raise ElevenLabsUnavailable("Could not reach ElevenLabs streaming service. Check the backend network connection.") from exc
 
     def get_info(self) -> dict[str, str | float | bool]:
         return {
