@@ -1,199 +1,70 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, RefreshCw, AlertCircle } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowUp, AudioLines, Command, Globe2, ImagePlus, Code2, Sparkles, Mic, Square, X, Bot, User } from "lucide-react";
 import { api, ChatMessage } from "../api/client";
 
-export const ChatView: React.FC = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "m_init",
-      role: "assistant",
-      content:
-        "N.O.I.R. Neural Orchestrator online. Ready for directive.\n\n" +
-        "⚡ Tip: If you see a connection error, start the backend with `run_noir.bat` " +
-        "or visit Settings to configure the API URL and key.",
-      model: "local-first",
-      timestamp: new Date().toLocaleTimeString(),
-    },
-  ]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
-  const [lastPrompt, setLastPrompt] = useState<string>("");
+interface ChatViewProps { online: boolean; }
+export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
+  const [messages,setMessages] = useState<ChatMessage[]>([]);
+  const [input,setInput] = useState("");
+  const [loading,setLoading] = useState(false);
+  const [listening,setListening] = useState(false);
+  const [error,setError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const recognitionRef = useRef<any>(null);
 
-  // Auto-scroll to latest message
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[messages,loading]);
+  useEffect(() => () => { recognitionRef.current?.stop?.(); },[]);
 
-  const sendMessage = async (text: string) => {
-    if (!text.trim() || loading) return;
-
-    setLastPrompt(text);
-    setLastError(null);
-
-    const userMsg: ChatMessage = {
-      id: `m_${Date.now()}`,
-      role: "user",
-      content: text,
-      timestamp: new Date().toLocaleTimeString(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
+  const sendMessage = async (value:string) => {
+    const prompt=value.trim(); if(!prompt || loading) return;
+    setInput(""); setError("");
+    setMessages(prev=>[...prev,{id:`u-${Date.now()}`,role:"user",content:prompt,timestamp:new Date().toLocaleTimeString()}]);
     setLoading(true);
-
     try {
-      const res = await api.sendChatMessage(text);
-
-      const responseText =
-        res?.response ||
-        res?.text ||
-        res?.content ||
-        (typeof res === "string" ? res : null) ||
-        "Directive acknowledged. No text response returned.";
-
-      const botMsg: ChatMessage = {
-        id: `m_${Date.now() + 1}`,
-        role: "assistant",
-        content: responseText,
-        model: res?.model || res?.model_used || "noir-cognitive-router",
-        timestamp: new Date().toLocaleTimeString(),
-      };
-      setMessages((prev) => [...prev, botMsg]);
-    } catch (err: any) {
-      const errText = err?.message || "Unknown error";
-      setLastError(errText);
-
-      const errorMsg: ChatMessage = {
-        id: `m_err_${Date.now()}`,
-        role: "assistant",
-        content: `⚠️ ${errText}`,
-        timestamp: new Date().toLocaleTimeString(),
-      };
-      setMessages((prev) => [...prev, errorMsg]);
-    } finally {
-      setLoading(false);
-      // Re-focus input after response
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+      const res=await api.sendChatMessage(prompt);
+      const content=res?.response || res?.text || res?.content || (typeof res==="string" ? res : "The service returned no message.");
+      setMessages(prev=>[...prev,{id:`a-${Date.now()}`,role:"assistant",content,model:res?.model || res?.model_used,timestamp:new Date().toLocaleTimeString()}]);
+    } catch(e:any) { setError(e?.message || "Unable to reach N.O.I.R. services."); }
+    finally { setLoading(false); inputRef.current?.focus(); }
   };
 
-  const handleSend = () => {
-    sendMessage(input);
-    setInput("");
+  const toggleVoice = () => {
+    const SpeechRecognition=(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if(!SpeechRecognition) { setError("Speech recognition is not available in this browser or webview. You can still type your command."); return; }
+    if(listening) { recognitionRef.current?.stop(); setListening(false); return; }
+    const recognition=new SpeechRecognition(); recognition.lang="en-US"; recognition.interimResults=true; recognition.continuous=false;
+    recognition.onresult=(event:any)=>{let transcript=""; for(let i=event.resultIndex;i<event.results.length;i++) transcript+=event.results[i][0].transcript; setInput(transcript);};
+    recognition.onerror=()=>setListening(false);
+    recognition.onend=()=>setListening(false);
+    recognitionRef.current=recognition; recognition.start(); setListening(true);
   };
 
-  const handleRetry = () => {
-    if (lastPrompt) sendMessage(lastPrompt);
-  };
+  const suggestions=[{label:"Research a topic",icon:Globe2,prompt:"Research "},{label:"Write code",icon:Code2,prompt:"Help me write "},{label:"Create something",icon:ImagePlus,prompt:"Help me create "},{label:"Plan my day",icon:Sparkles,prompt:"Help me plan my day"}];
 
-  return (
-    <div className="flex flex-col h-full bg-obsidian-950 overflow-hidden">
-      {/* ── Header ── */}
-      <div className="px-5 py-3 border-b border-slate-800 flex items-center justify-between shrink-0">
-        <div>
-          <h2 className="text-base font-bold text-slate-100">Cognitive Neural Chat</h2>
-          <p className="text-[11px] text-slate-400">Tiered Local Routing • Persistent Memory Grounding</p>
-        </div>
-        {lastError && (
-          <button
-            onClick={handleRetry}
-            className="flex items-center space-x-1.5 text-xs text-amber-400 hover:text-amber-300 border border-amber-500/30 rounded-lg px-2.5 py-1.5 transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Retry</span>
-          </button>
-        )}
+  return <section className={`intelligence-view ${messages.length ? "has-messages" : ""}`}>
+    {messages.length===0 ? <div className="welcome-stage">
+      <div className="ambient-orbit orbit-one"/><div className="ambient-orbit orbit-two"/>
+      <div className={`neural-core ${loading ? "thinking" : listening ? "listening" : ""}`} aria-label="N.O.I.R. intelligence core">
+        <div className="core-halo"/><div className="core-ring ring-a"/><div className="core-ring ring-b"/><div className="core-ring ring-c"/>
+        <div className="core-sphere"><span>N</span></div><div className="core-spark spark-a"/><div className="core-spark spark-b"/>
       </div>
-
-      {/* ── Message Timeline ── */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {messages.map((m) => {
-          const isUser = m.role === "user";
-          const isError = m.id.includes("err");
-          return (
-            <div
-              key={m.id}
-              className={`flex items-start gap-3 ${isUser ? "flex-row-reverse" : ""}`}
-            >
-              <div
-                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                  isUser
-                    ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30"
-                    : isError
-                    ? "bg-rose-600/20 text-rose-400 border border-rose-500/30"
-                    : "bg-purple-600/20 text-purple-400 border border-purple-500/30 shadow-obsidian-glow"
-                }`}
-              >
-                {isUser ? (
-                  <User className="w-4 h-4" />
-                ) : isError ? (
-                  <AlertCircle className="w-4 h-4" />
-                ) : (
-                  <Bot className="w-4 h-4" />
-                )}
-              </div>
-
-              <div
-                className={`max-w-[75%] rounded-xl p-3.5 text-sm leading-relaxed ${
-                  isUser
-                    ? "bg-slate-800 text-slate-100 border border-slate-700"
-                    : isError
-                    ? "bg-rose-950/40 text-rose-200 border border-rose-500/30"
-                    : "obsidian-glass border border-purple-500/20 text-slate-100"
-                }`}
-              >
-                <p className="whitespace-pre-wrap">{m.content}</p>
-                <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500">
-                  <span>{m.model || "N.O.I.R."}</span>
-                  <span>{m.timestamp}</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {loading && (
-          <div className="flex items-center gap-2 text-xs text-purple-400 animate-pulse py-2 pl-11">
-            <Bot className="w-4 h-4 shrink-0" />
-            <span>N.O.I.R. synthesizing response...</span>
-          </div>
-        )}
-        <div ref={bottomRef} />
+      <div className="welcome-brand">N<span>.</span>O<span>.</span>I<span>.</span>R<span>.</span></div>
+      <div className="welcome-subtitle">NEURAL ORCHESTRATION <i/> INTELLIGENCE <i/> RESPONSE</div>
+      <div className="horizon-line"><span/></div>
+      <h1>How can I assist you?</h1>
+      <p className="welcome-copy">Your thoughts, directives and ideas — ready when you are.</p>
+      <div className="suggestion-row">{suggestions.map(({label,icon:Icon,prompt})=><button key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus();}}><Icon size={15}/>{label}</button>)}</div>
+    </div> : <div className="conversation-stream">{messages.map(m=><article key={m.id} className={`message-row ${m.role}`}><div className="message-avatar">{m.role==="assistant"?<Bot size={17}/>:<User size={17}/>}</div><div className="message-body"><div className="message-meta">{m.role==="assistant"?"N.O.I.R.":"YOU"} <span>{m.timestamp}</span></div><p>{m.content}</p></div></article>)}{loading&&<div className="thinking-line"><span/><span/><span/> N.O.I.R. is processing your request</div>}<div ref={bottomRef}/></div>}
+    <div className="command-dock">
+      <div className="dock-topline"><span><AudioLines size={14}/> COMMAND INTERFACE</span><span className={online?"dock-online":"dock-local"}><i/>{online?"CONNECTED":"LOCAL MODE"}</span></div>
+      <div className="command-field">
+        <button className={`voice-button ${listening?"recording":""}`} onClick={toggleVoice} title={listening?"Stop listening":"Voice input"}>{listening?<Square size={17}/>:<Mic size={19}/>}</button>
+        <textarea ref={inputRef} rows={1} value={input} onChange={e=>setInput(e.target.value)} placeholder={listening?"Listening… speak your command":"Talk to N.O.I.R. or type a command…"} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(input);}}}/>
+        {input.trim() ? <button className="send-button" onClick={()=>sendMessage(input)} disabled={loading}><ArrowUp size={19}/></button> : <span className="dock-hint"><Command size={12}/> ENTER</span>}
       </div>
-
-      {/* ── Input Bar ── */}
-      <div className="px-4 pb-4 pt-2 border-t border-slate-800/80 shrink-0">
-        <div className="flex items-center gap-2 bg-obsidian-900 border border-slate-700/80 rounded-xl px-4 py-2.5 focus-within:border-purple-500/60 shadow-lg">
-          <input
-            ref={inputRef}
-            type="text"
-            className="flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500"
-            placeholder="Issue an executive instruction or question..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            disabled={loading}
-            autoFocus
-          />
-          <button
-            onClick={handleSend}
-            disabled={!input.trim() || loading}
-            className="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white rounded-lg p-1.5 transition-colors shadow-sm shrink-0"
-            title="Send"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </div>
-        <p className="text-[10px] text-slate-600 mt-1.5 pl-1">
-          Enter to send • Backend: {api.getBaseUrl()}
-        </p>
-      </div>
+      {error&&<div className="inline-error"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss"><X size={14}/></button></div>}
+      <div className="dock-caption">N.O.I.R. can make mistakes. Verify important information.</div>
     </div>
-  );
+  </section>;
 };
