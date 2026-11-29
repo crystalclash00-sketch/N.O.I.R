@@ -50,6 +50,7 @@ const BUILD_API_URL = (import.meta as any).env?.VITE_NOIR_API_BASE_URL as string
 // to ::1 on Windows while the backend is only listening on 127.0.0.1.
 const IS_TAURI_DESKTOP =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 const DEFAULT_BASE_URL =
   BUILD_API_URL || (IS_TAURI_DESKTOP ? "http://127.0.0.1:8000" : "http://localhost:8000");
 
@@ -122,7 +123,7 @@ export class NoirApiClient {
     } catch (networkErr: any) {
       throw new Error(
         `N.O.I.R. backend unreachable at ${this.baseUrl}. ` +
-        `On Android, localhost refers to the phone itself: configure the Owner API Base URL to a reachable HTTPS backend. On Windows, start the local backend or configure its URL. (${networkErr.message})`
+        `On Android, localhost refers to the phone itself. In Settings, enter the PC LAN address and keep the PC backend running; use a private HTTPS endpoint for remote access. On Windows, install the build with the bundled backend sidecar. (${networkErr.message})`
       );
     }
 
@@ -165,8 +166,8 @@ export class NoirApiClient {
       }
       await new Promise(resolve => window.setTimeout(resolve, 700));
     }
-    const platformHint = /Android/i.test(navigator.userAgent)
-      ? " On Android, localhost is the phone itself: set the computer's reachable LAN address in Settings and keep the computer backend running."
+    const platformHint = IS_ANDROID
+      ? " On Android, the phone cannot launch the Windows Python sidecar. Set the PC LAN address in Settings and keep the PC awake with N.O.I.R. running."
       : IS_TAURI_DESKTOP
         ? " The Windows app expects its bundled backend on 127.0.0.1:8000. If this persists after installing the new Windows build, the bundled sidecar may still be missing or failing during startup."
         : " Start the local N.O.I.R. backend or configure its reachable URL.";
