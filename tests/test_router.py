@@ -23,8 +23,15 @@ def test_complexity_assessment():
 
 
 @pytest.mark.asyncio
-async def test_tier1_routing():
+async def test_tier1_routing(monkeypatch):
+    from noir.models.base import GenerationResponse
+
     router = CognitiveRouter()
+
+    async def fake_execute(prompt, **kwargs):
+        return GenerationResponse(text="Entanglement is a quantum correlation.", model="qwen2.5:1.5b")
+
+    monkeypatch.setattr(router.tier1, "execute_task", fake_execute)
     res = await router.route("What is quantum entanglement?")
     assert res.text != ""
     assert "qwen2.5" in res.model
