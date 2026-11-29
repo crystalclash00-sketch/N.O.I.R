@@ -64,15 +64,17 @@ export const SettingsView: React.FC = () => {
       <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2"><AudioLines className="w-4 h-4 text-cyan-400" /> N.O.I.R. Voice Profile</h3>
-          <p className="text-[11px] text-slate-400 mt-1">Choose the speech engine for this device. Local Kokoro remains the private default.</p>
+          <p className="text-[11px] text-slate-400 mt-1">Choose the speech engine for this device. ElevenLabs Eldrin remains the default; local Kokoro stays available.</p>
         </div>
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1">Speech engine</label>
           <select value={voiceEngine} onChange={(e) => setVoiceEngine(e.target.value)} className="w-full bg-obsidian-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-slate-100">
             <option value="local">Local Kokoro — private, no API key</option>
-            <option value="elevenlabs">ElevenLabs — cloud neural speech</option>
+            <option value="elevenlabs">ElevenLabs Eldrin — cloud neural speech (default)</option>
+            <option value="fish_audio">Fish Audio — expressive cloud speech</option>
           </select>
           {voiceEngine === "elevenlabs" && <p className="text-[11px] text-amber-300 mt-1">Speech text will be sent to ElevenLabs. Configure ELEVENLABS_API_KEY on the backend host. Default voice: Eldrin; set ELEVENLABS_VOICE_ID to use a different voice available to your account.</p>}
+          {voiceEngine === "fish_audio" && <p className="text-[11px] text-amber-300 mt-1">Speech text will be sent to Fish Audio. Configure FISH_API_KEY and FISH_AUDIO_VOICE_ID on the backend host. Use only a voice model you are authorized to use. Live chunk streaming is a separate follow-up.</p>}
         </div>
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1">Local neural voice</label>
