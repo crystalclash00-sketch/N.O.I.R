@@ -2,10 +2,12 @@
 
 ## Voice engine
 
-N.O.I.R. uses an independently integrated Kokoro ONNX runtime for local neural speech.
-The quantized English model and voice pack are downloaded on first use, SHA-256 checked,
-and kept in the user's local model directory. Once installed, synthesis runs locally and
-does not require a paid TTS API. The model is not bundled into the Git repository or APK.
+N.O.I.R. uses ElevenLabs as its default speech engine. It selects Eldrin
+(`6WwXjDDEMyNmFG95zycZ`, Crisp British Baritone) when no explicit
+`ELEVENLABS_VOICE_ID` is configured. Set `ELEVENLABS_API_KEY` in the backend
+process environment; optional overrides are `ELEVENLABS_VOICE_ID` and
+`ELEVENLABS_MODEL`. The text being spoken is sent to ElevenLabs for synthesis.
+Account eligibility and voice access are controlled by ElevenLabs.
 
 The default N.O.I.R. Obsidian profile is an original weighted blend of the included
 `am_michael` and `bm_george` speaker embeddings. It is designed as a warm, composed
@@ -21,7 +23,7 @@ is integrated. The client must not claim Bengali neural TTS is available when it
 
 ### Hardware and quality limits
 
-The current int8 ONNX model is selected to keep local inference practical on modest PCs.
+The optional local int8 ONNX model is selected to keep local inference practical on modest PCs.
 The original voice blend and continuous prosody improve identity and cadence, but they
 cannot guarantee studio-quality or exact human speech. N.O.I.R. must not silently call
 a remote voice API or require an ElevenLabs key. A future optional high-quality engine
