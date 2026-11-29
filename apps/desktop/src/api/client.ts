@@ -39,7 +39,10 @@ export interface AgendaData {
 
 const STORAGE_KEY_URL = "noir_api_base_url";
 const STORAGE_KEY = "noir_api_key";
-const DEFAULT_BASE_URL = "http://localhost:8000";
+// Set VITE_NOIR_API_BASE_URL at build time for hosted/mobile deployments.
+// localhost is only valid when the backend runs on the same computer.
+const BUILD_API_URL = (import.meta as any).env?.VITE_NOIR_API_BASE_URL as string | undefined;
+const DEFAULT_BASE_URL = BUILD_API_URL || "http://localhost:8000";
 
 function loadFromStorage(key: string, fallback: string): string {
   try {
@@ -89,7 +92,7 @@ export class NoirApiClient {
     } catch (networkErr: any) {
       throw new Error(
         `N.O.I.R. backend unreachable at ${this.baseUrl}. ` +
-        `Start the backend with run_noir.bat, then retry. (${networkErr.message})`
+        `On Android, localhost refers to the phone itself: configure the Owner API Base URL to a reachable HTTPS backend. On Windows, start the local backend or configure its URL. (${networkErr.message})`
       );
     }
 
