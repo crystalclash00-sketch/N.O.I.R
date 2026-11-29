@@ -12,6 +12,7 @@ import os
 import struct
 import threading
 import urllib.request
+from functools import lru_cache
 import wave
 from pathlib import Path
 from typing import Any
@@ -172,3 +173,9 @@ class ObsidianVoiceEngine:
             "supported_language": "English (US)",
             "bengali_fallback": "device speech voice",
         }
+
+
+@lru_cache(maxsize=4)
+def get_voice_engine(voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED) -> ObsidianVoiceEngine:
+    """Reuse the loaded ONNX model between requests instead of reloading it for every reply."""
+    return ObsidianVoiceEngine(voice=voice, speed=speed)
