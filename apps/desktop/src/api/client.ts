@@ -152,7 +152,7 @@ export class NoirApiClient {
     const platformHint = /Android/i.test(navigator.userAgent)
       ? " On Android, localhost is the phone itself: set the computer's reachable LAN address in Settings and keep the computer backend running."
       : IS_TAURI_DESKTOP
-        ? " The Windows app expects its bundled backend on 127.0.0.1:8000. If this persists after the updated installer, the sidecar may have failed to launch; check the N.O.I.R. desktop backend log."
+        ? " The Windows app expects its bundled backend on 127.0.0.1:8000. If this persists after installing the new Windows build, the bundled sidecar may still be missing or failing during startup."
         : " Start the local N.O.I.R. backend or configure its reachable URL.";
     throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${platformHint} Waited ${Math.round(timeoutMs / 1000)} seconds. Last check: ${lastError}`);
   }
