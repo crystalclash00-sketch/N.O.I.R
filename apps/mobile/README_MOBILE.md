@@ -2,6 +2,18 @@
 
 N.O.I.R. Android is a native Capacitor shell around the shared React client. The Android app does not currently host the Python/Ollama backend itself. It connects to the backend running on your Windows PC, or to a separately hosted HTTPS backend.
 
+## Prepare the Windows backend host
+
+Clone this repository on the PC and install the backend dependencies once:
+
+```powershell
+git clone https://github.com/crystalclash00-sketch/N.O.I.R.git
+cd N.O.I.R
+python -m pip install -e .
+```
+
+For Android microphone transcription, the mobile launcher can install the optional `speech` extra when prompted. This adds local Whisper dependencies and downloads its model on first transcription.
+
 ## Build the Android APK
 
 The GitHub Actions workflow builds a **debug/testing APK** on each PR update. It is not a production-signed release.
