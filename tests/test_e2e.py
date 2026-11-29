@@ -127,7 +127,7 @@ def test_complete_e2e_lifecycle(tmp_path: Path, monkeypatch):
     # 9. Original Neural Obsidian Voice Synthesis
     res_voice = client.post(
         "/api/v1/voice/synthesize",
-        json={"text": "All N.O.I.R. subsystems operating within baseline parameters."},
+        json={"text": "All N.O.I.R. subsystems operating within baseline parameters.", "engine": "local"},
         headers=headers,
     )
     assert res_voice.status_code == 200
