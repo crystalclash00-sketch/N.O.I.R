@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Activity, Bell, Command, Menu, X, Wifi, WifiOff } from "lucide-react";
+import { Activity, Command, Menu, X } from "lucide-react";
 import { Navigation, ActiveTab } from "./components/Navigation";
 import { ChatView } from "./components/ChatView";
 import { AgendaView } from "./components/AgendaView";
