@@ -29,6 +29,8 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+export interface SkillSummary { skill_id: string; name: string; category: string; description: string; }
+
 export interface AgendaData {
   user_id: string;
   briefing: string;
@@ -121,11 +123,15 @@ export class NoirApiClient {
     return this.request<SystemHealth>(`${this.baseUrl}/api/v1/health`);
   }
 
-  async sendChatMessage(prompt: string, context?: Record<string, any>): Promise<any> {
+  async getSkills(): Promise<{ skills: SkillSummary[]; count: number }> {
+    return this.request<{ skills: SkillSummary[]; count: number }>(`${this.baseUrl}/api/v1/skills`, { headers: this.headers() });
+  }
+
+  async sendChatMessage(prompt: string, context?: Record<string, any>, skillId?: string): Promise<any> {
     return this.request<any>(`${this.baseUrl}/api/v1/chat`, {
       method: "POST",
       headers: this.headers(),
-      body: JSON.stringify({ prompt, context: context || {} }),
+      body: JSON.stringify({ prompt, context: context || {}, skill_id: skillId || undefined }),
     });
   }
 
@@ -133,14 +139,15 @@ export class NoirApiClient {
   async streamChatMessage(
     prompt: string,
     onToken: (chunk: string) => void,
-    context?: Record<string, any>
+    context?: Record<string, any>,
+    skillId?: string
   ): Promise<{ model?: string }> {
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/api/v1/chat`, {
         method: "POST",
         headers: this.headers(),
-        body: JSON.stringify({ prompt, context: context || {}, stream: true }),
+        body: JSON.stringify({ prompt, context: context || {}, stream: true, skill_id: skillId || undefined }),
       });
     } catch (networkErr: any) {
       throw new Error(`N.O.I.R. backend unreachable at ${this.baseUrl}. Check that the backend is running and that this device can reach its address. (${networkErr.message})`);
