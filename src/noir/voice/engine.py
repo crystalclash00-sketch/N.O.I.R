@@ -1,8 +1,8 @@
-"""Local neural speech synthesis for N.O.I.R.
+"""Local, expressive neural speech synthesis for N.O.I.R.
 
-Uses Kokoro ONNX (MIT runtime; Apache-2.0 model) instead of tone generation.
+Uses Kokoro ONNX locally. The default N.O.I.R. voice is an original blend of
+licensed Kokoro speaker embeddings; it is not a copy of a real person's voice.
 Model assets are downloaded once, SHA-256 checked, and then run locally.
-No JARVIS/AGPL source is copied into this module.
 """
 from __future__ import annotations
 
@@ -21,10 +21,15 @@ MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model
 VOICES_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin"
 MODEL_SHA256 = "ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c"
 VOICES_SHA256 = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
-DEFAULT_VOICE = "am_onyx"
-VOICE_CHOICES = ("am_onyx", "am_michael", "bm_george")
-DEFAULT_SPEED = 0.94
+
+# Original N.O.I.R. speaker profile: a weighted blend of two included male
+# Kokoro voices. This creates a distinct app voice without impersonating anyone.
+DEFAULT_VOICE = "noir_obsidian"
+VOICE_CHOICES = (DEFAULT_VOICE, "am_onyx", "am_michael", "bm_george")
+DEFAULT_SPEED = 0.96
 SAMPLE_RATE = 24000
+SENTENCE_PAUSE = 0.32
+CLAUSE_PAUSE = 0.12
 _DOWNLOAD_LOCK = threading.Lock()
 
 
@@ -76,7 +81,7 @@ def _download_verified(url: str, destination: Path, expected_sha: str) -> None:
 
 
 class ObsidianVoiceEngine:
-    """Natural local neural voice with a warm, composed baritone presentation."""
+    """Expressive local neural voice with a composed, warm baritone identity."""
 
     def __init__(self, voice: str = DEFAULT_VOICE, speed: float = DEFAULT_SPEED, kokoro: Any = None):
         if voice not in VOICE_CHOICES:
@@ -86,6 +91,7 @@ class ObsidianVoiceEngine:
         self.voice = voice
         self.speed = float(speed)
         self._kokoro = kokoro
+        self._resolved_voice = None
 
     @staticmethod
     def _assets() -> tuple[Path, Path]:
@@ -113,33 +119,49 @@ class ObsidianVoiceEngine:
             raise VoiceModelUnavailable(f"Could not initialize the local voice model: {exc}") from exc
         return self._kokoro
 
+    def _voice_for(self, runtime: Any):
+        if self.voice != DEFAULT_VOICE:
+            return self.voice
+        if self._resolved_voice is None:
+            try:
+                import numpy as np
+                michael = runtime.get_voice_style("am_michael")
+                george = runtime.get_voice_style("bm_george")
+                self._resolved_voice = np.add(michael * 0.65, george * 0.35)
+            except Exception as exc:
+                raise VoiceModelUnavailable(f"Could not prepare N.O.I.R.'s local voice profile: {exc}") from exc
+        return self._resolved_voice
+
     def synthesize(self, text: str) -> bytes:
         clean = " ".join(str(text).split())
         if not clean:
             raise ValueError("Text to speak cannot be empty.")
         if len(clean) > 6000:
             raise ValueError("Text is too long for one voice response (maximum 6000 characters).")
-        # Kokoro v1.0's default model is an English voice model. Do not silently
-        # pretend it can pronounce Bengali; the client can use a device voice fallback.
         if any("\u0980" <= char <= "\u09ff" for char in clean):
             raise VoiceModelUnavailable("Bengali script is not supported by this voice model yet. Use the device's Bengali voice for this reply.")
+        runtime = self._runtime()
         try:
-            samples, sample_rate = self._runtime().create(
-                clean, voice=self.voice, speed=self.speed, lang="en-us"
+            # Continuous mode keeps prosody flowing across long responses instead
+            # of making every internal batch sound like a separate announcement.
+            samples, sample_rate = runtime.create(
+                clean,
+                voice=self._voice_for(runtime),
+                speed=self.speed,
+                lang="en-us",
+                sentence_pause=SENTENCE_PAUSE,
+                clause_pause=CLAUSE_PAUSE,
+                continuous=True,
             )
         except VoiceModelUnavailable:
             raise
         except Exception as exc:
             raise VoiceModelUnavailable(f"Neural speech generation failed: {exc}") from exc
 
-        # Keep the model's natural timbre. Only apply a gentle peak limiter; do not
-        # pitch-shift the voice (which makes speech sound artificial).
         pcm = bytearray()
         for sample in samples:
-            value = float(sample)
-            value = max(-1.0, min(1.0, value))
-            value = int(value * 32767.0)
-            pcm.extend(struct.pack("<h", max(-32768, min(32767, value))))
+            value = max(-1.0, min(1.0, float(sample)))
+            pcm.extend(struct.pack("<h", int(value * 32767.0)))
         if not pcm:
             raise VoiceModelUnavailable("The voice model returned an empty audio stream.")
         output = io.BytesIO()
@@ -159,11 +181,14 @@ class ObsidianVoiceEngine:
         except ImportError:
             runtime_installed = False
         return {
-            "engine": "Kokoro ONNX Neural TTS",
+            "engine": "Kokoro ONNX expressive neural TTS",
             "identity": "N.O.I.R. Obsidian",
             "voice": self.voice,
-            "voice_style": "warm, low-register, measured, clear",
+            "voice_style": "original warm baritone blend, measured conversational cadence",
             "speed": self.speed,
+            "sentence_pause_seconds": SENTENCE_PAUSE,
+            "clause_pause_seconds": CLAUSE_PAUSE,
+            "prosody_mode": "continuous",
             "sample_rate_hz": SAMPLE_RATE,
             "mode": "local neural synthesis",
             "zero_paid_api": True,
