@@ -57,8 +57,8 @@ async def chat(req: ChatRequest, request: Request):
         if skill is None:
             raise HTTPException(status_code=404, detail="Requested skill was not found.")
         effective_prompt = (
-            f"[N.O.I.R. active skill: {skill.name}]\\n"
-            f"{skill.instructions}\\n\\n{effective_prompt}"
+            f"[N.O.I.R. active skill: {skill.name}]\n"
+            f"{skill.instructions}\n\n{effective_prompt}"
         )
     cognitive_router = CognitiveRouter()
 
