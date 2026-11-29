@@ -13,6 +13,7 @@ to launch the backend:
 | Anthropic Claude API | `ANTHROPIC_API_KEY` | `claude-sonnet-4-20250514` |
 | xAI Grok API | `XAI_API_KEY` | `grok-3-mini` |
 | DeepSeek API | `DEEPSEEK_API_KEY` | `deepseek-chat` |\n| ElevenLabs speech | `ELEVENLABS_API_KEY` | `eleven_multilingual_v2` |
+| Fish Audio speech | `FISH_API_KEY`, `FISH_AUDIO_VOICE_ID` | `s2.1-pro-free` |
 
 Optional model overrides use `NOIR_GEMINI_MODEL`, `NOIR_OPENAI_MODEL`,
 `NOIR_CLAUDE_MODEL`, `NOIR_GROK_MODEL`, and `NOIR_DEEPSEEK_MODEL`.
