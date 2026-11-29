@@ -1,5 +1,15 @@
 # N.O.I.R. Voice, permissions and privacy baseline
 
+## Voice input and local recognition
+
+N.O.I.R. uses Faster-Whisper for actual local speech-to-text when installed with
+`pip install -e ".[speech]"`. The default model is `base` with CPU `int8` compute,
+chosen as a modest starting point for PCs with 8 GB RAM and integrated graphics.
+Set `NOIR_WHISPER_MODEL=tiny` for a lighter model or `small` for a quality/memory
+trade-off; the first model download requires internet, then cached inference can run
+offline. Optional settings: `NOIR_WHISPER_LANGUAGE`, `NOIR_WHISPER_DEVICE`, and
+`NOIR_WHISPER_COMPUTE_TYPE`. Audio is processed locally by this module.
+
 ## Voice engine
 
 N.O.I.R. uses ElevenLabs as its default speech engine. It selects Eldrin
