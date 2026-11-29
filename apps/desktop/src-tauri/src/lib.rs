@@ -14,7 +14,7 @@ pub fn run() {
                 // The Windows installer bundles this sidecar. If another N.O.I.R.
                 // backend already owns the port, keep the UI alive and let the
                 // frontend health monitor connect to that existing instance.
-                match app.shell().sidecar("noir-backend") {
+                match app.shell().sidecar("binaries/noir-backend") {
                     Ok(command) => match command.args(["--host", "127.0.0.1", "--port", "8000"]).spawn() {
                         Ok((mut events, child)) => {
                             // Drain sidecar stdout/stderr so a busy log pipe can
