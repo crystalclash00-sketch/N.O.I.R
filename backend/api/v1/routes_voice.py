@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, HTTPException, Response
 from starlette.concurrency import run_in_threadpool
 
-from noir.voice.engine import get_voice_engine, ObsidianVoiceEngine, VoiceModelUnavailable
+from noir.voice.engine import DEFAULT_SPEED, DEFAULT_VOICE, get_voice_engine, VoiceModelUnavailable
 from noir.voice.stt import OfflineSTTEngine
 
 router = APIRouter()
@@ -13,8 +13,8 @@ router = APIRouter()
 
 class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
-    voice: str = "am_onyx"
-    speed: float = Field(default=0.94, ge=0.80, le=1.20)
+    voice: str = DEFAULT_VOICE
+    speed: float = Field(default=DEFAULT_SPEED, ge=0.80, le=1.20)
 
 
 def _require_scope(request: Request, scope: str) -> None:
@@ -28,8 +28,8 @@ async def get_voice_identity(request: Request):
     _require_scope(request, "voice:synthesize")
     return {
         "identity": "N.O.I.R. Obsidian",
-        "archetype": "Warm, low-register neural voice",
-        "cadence": "Measured, calm, articulate",
+        "archetype": "Original warm baritone neural voice",
+        "cadence": "Continuous, measured, conversational",
         "profile": get_voice_engine().get_info(),
         "zero_paid_api": True,
         "memory_independent": True,
