@@ -157,7 +157,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
     return;
    }
    const blob=await api.synthesizeObsidianVoice(text,api.getVoice(),api.getVoiceSpeed(),selectedEngine==="elevenlabs"?"local":selectedEngine);
-   setVoiceEngineLabel(selectedEngine==="elevenlabs"?"ELEVENLABS CLOUD":selectedEngine==="fish_audio"?"FISH AUDIO CLOUD":"LOCAL NEURAL");
+   setVoiceEngineLabel(selectedEngine==="elevenlabs"?(elevenLabsUnavailableRef.current?"LOCAL FALLBACK":"ELDRIN · LIVE"):selectedEngine==="fish_audio"?"FISH AUDIO CLOUD":"LOCAL NEURAL");
    await resumed;
    const decoded=await context.decodeAudioData(await blob.arrayBuffer());
    const source=context.createBufferSource();
@@ -255,7 +255,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
     }
    },undefined,selectedSkill||undefined,api.getProvider());
    setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer||"The model returned an empty response.",model:result.model}:m));
-   if(api.getVoiceEngine()==="elevenlabs"&&voiceEnabled&&!elevenLabsUnavailableRef.current){
+   if(api.getVoiceEngine()==="elevenlabs"&&voiceEnabled){
     if(speechBuffer.trim())queueSpeech(speechBuffer);
     void speechChain.catch(()=>{});
    }else if(answer.trim())void speak(answer);
