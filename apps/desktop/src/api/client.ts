@@ -123,6 +123,26 @@ export class NoirApiClient {
     return this.request<SystemHealth>(`${this.baseUrl}/api/v1/health`);
   }
 
+  /** Wait briefly for the bundled desktop sidecar to finish booting. */
+  async waitForBackend(timeoutMs: number = 18000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    let lastError = "No response from the local API.";
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(`${this.baseUrl}/api/v1/health`, { cache: "no-store" });
+        if (response.ok) return;
+        lastError = `API returned HTTP ${response.status}.`;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+      await new Promise(resolve => window.setTimeout(resolve, 700));
+    }
+    const androidHint = /Android/i.test(navigator.userAgent)
+      ? " On Android, localhost is the phone itself: set the computer's reachable LAN address in Settings and keep the computer backend running."
+      : " The Windows desktop build should start its bundled backend automatically. Restart N.O.I.R.; if this continues, the sidecar may be missing or failed to start.";
+    throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${androidHint} Last check: ${lastError}`);
+  }
+
   async getSkills(): Promise<{ skills: SkillSummary[]; count: number }> {
     return this.request<{ skills: SkillSummary[]; count: number }>(`${this.baseUrl}/api/v1/skills`, { headers: this.headers() });
   }
@@ -142,6 +162,7 @@ export class NoirApiClient {
     context?: Record<string, any>,
     skillId?: string
   ): Promise<{ model?: string }> {
+    await this.waitForBackend();
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/api/v1/chat`, {
@@ -213,6 +234,7 @@ export class NoirApiClient {
   }
 
   async synthesizeObsidianVoice(text: string): Promise<Blob> {
+    await this.waitForBackend();
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize`, {
