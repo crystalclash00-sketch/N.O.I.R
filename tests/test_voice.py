@@ -6,6 +6,8 @@ import numpy as np
 
 from noir.voice.identity import OBSIDIAN_VOICE
 from noir.voice.engine import ObsidianVoiceEngine, VoiceModelUnavailable
+from noir.voice.fish_audio import FishAudioVoiceEngine, FishAudioUnavailable
+import httpx
 
 
 class FakeKokoro:
@@ -59,3 +61,39 @@ def test_empty_and_oversized_text_are_rejected():
         engine.synthesize("   ")
     with pytest.raises(ValueError):
         engine.synthesize("x" * 6001)
+
+
+
+def test_fish_audio_tts_uses_authorized_configured_voice(monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "test-key")
+    monkeypatch.setenv("FISH_AUDIO_VOICE_ID", "voice-model-123")
+    def handler(request):
+        assert request.url.path == "/v1/tts"
+        assert request.headers["Authorization"] == "Bearer test-key"
+        assert request.headers["model"] == "s2.1-pro-free"
+        payload = __import__("json").loads(request.content)
+        assert payload["reference_id"] == "voice-model-123"
+        assert payload["text"] == "Hello N.O.I.R."
+        return httpx.Response(200, content=b"fake-mp3")
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    audio = FishAudioVoiceEngine(client=client).synthesize(" Hello   N.O.I.R. ")
+    assert audio == b"fake-mp3"
+
+
+def test_fish_audio_requires_key_and_voice_id(monkeypatch):
+    monkeypatch.delenv("FISH_API_KEY", raising=False)
+    monkeypatch.delenv("FISH_AUDIO_VOICE_ID", raising=False)
+    with pytest.raises(FishAudioUnavailable, match="FISH_API_KEY"):
+        FishAudioVoiceEngine().synthesize("Hello")
+    monkeypatch.setenv("FISH_API_KEY", "test-key")
+    with pytest.raises(FishAudioUnavailable, match="FISH_AUDIO_VOICE_ID"):
+        FishAudioVoiceEngine().synthesize("Hello")
+
+
+def test_fish_audio_rejects_invalid_text_and_speed(monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "test-key")
+    monkeypatch.setenv("FISH_AUDIO_VOICE_ID", "voice-model-123")
+    with pytest.raises(ValueError):
+        FishAudioVoiceEngine(speed=1.5)
+    with pytest.raises(ValueError):
+        FishAudioVoiceEngine().synthesize("   ")
