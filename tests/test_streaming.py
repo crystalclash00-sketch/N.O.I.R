@@ -31,6 +31,7 @@ def _client(tmp_path: Path):
 def test_local_chat_stream_emits_real_token_events(tmp_path: Path, monkeypatch):
     async def fake_stream(self, prompt):
         assert "Explain streaming" in prompt
+        assert "Study Tutor" in prompt
         yield "Hello"
         yield " "
         yield "world"
@@ -40,7 +41,7 @@ def test_local_chat_stream_emits_real_token_events(tmp_path: Path, monkeypatch):
     response = client.post(
         "/api/v1/chat",
         headers=headers,
-        json={"message": "Explain streaming", "stream": True, "enable_memory": False},
+        json={"message": "Explain streaming", "stream": True, "enable_memory": False, "skill_id": "study_tutor"},
     )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
