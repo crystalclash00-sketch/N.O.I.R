@@ -182,3 +182,10 @@ button{cursor:pointer}
 }
 @media(max-height:700px) and (min-width:701px){.boot-center{height:34vh;min-height:175px}.boot-core-wrap .planet-stage{width:145px;height:145px}.boot-introduction h1{font-size:30px}.boot-capabilities{margin:9px 0}.boot-introduction{padding-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.system-welcome *{animation:none!important;transition:none!important}}
+
+/* Skill selector: compact sci-fi control that remains usable on touch screens. */
+.skill-picker-row{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:0 3px 7px;color:#6685a8;font-size:7px;letter-spacing:.16em}
+.noir-skill-select{max-width:min(230px,68vw);padding:6px 26px 6px 9px;border:1px solid rgba(91,164,244,.28);border-radius:7px;background:rgba(8,25,47,.92);color:#bfeaff;font:inherit;font-size:9px;letter-spacing:.04em;outline:none}
+.noir-skill-select:focus{border-color:rgba(99,213,255,.75);box-shadow:0 0 0 2px rgba(54,163,255,.12)}
+.noir-skill-select option{background:#071426;color:#dff5ff}
+@media(max-width:700px){.skill-picker-row{margin-bottom:5px;font-size:6px}.noir-skill-select{font-size:10px;min-height:30px}}
