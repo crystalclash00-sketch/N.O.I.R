@@ -22,11 +22,11 @@ VOICES_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/mode
 MODEL_SHA256 = "ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c"
 VOICES_SHA256 = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
 
-# Original N.O.I.R. speaker profile: a weighted blend of two included male
-# Kokoro voices. This creates a distinct app voice without impersonating anyone.
-DEFAULT_VOICE = "noir_obsidian"
-VOICE_CHOICES = (DEFAULT_VOICE, "am_onyx", "am_michael", "bm_george")
-DEFAULT_SPEED = 0.96
+# Use a single trained speaker embedding rather than blending two speakers.
+# This gives the model a more consistent identity and cleaner pronunciation.
+DEFAULT_VOICE = "am_onyx"
+VOICE_CHOICES = (DEFAULT_VOICE, "am_michael", "bm_george")
+DEFAULT_SPEED = 0.92
 SAMPLE_RATE = 24000
 SENTENCE_PAUSE = 0.32
 CLAUSE_PAUSE = 0.12
@@ -91,7 +91,6 @@ class ObsidianVoiceEngine:
         self.voice = voice
         self.speed = float(speed)
         self._kokoro = kokoro
-        self._resolved_voice = None
 
     @staticmethod
     def _assets() -> tuple[Path, Path]:
@@ -120,17 +119,9 @@ class ObsidianVoiceEngine:
         return self._kokoro
 
     def _voice_for(self, runtime: Any):
-        if self.voice != DEFAULT_VOICE:
-            return self.voice
-        if self._resolved_voice is None:
-            try:
-                import numpy as np
-                michael = runtime.get_voice_style("am_michael")
-                george = runtime.get_voice_style("bm_george")
-                self._resolved_voice = np.add(michael * 0.65, george * 0.35)
-            except Exception as exc:
-                raise VoiceModelUnavailable(f"Could not prepare N.O.I.R.'s local voice profile: {exc}") from exc
-        return self._resolved_voice
+        # Use the native speaker embedding directly; synthetic blends can make
+        # timbre and consonant articulation less consistent.
+        return self.voice
 
     def synthesize(self, text: str) -> bytes:
         clean = " ".join(str(text).split())
@@ -184,7 +175,7 @@ class ObsidianVoiceEngine:
             "engine": "Kokoro ONNX expressive neural TTS",
             "identity": "N.O.I.R. Obsidian",
             "voice": self.voice,
-            "voice_style": "original warm baritone blend, measured conversational cadence",
+            "voice_style": "single-speaker natural baritone, measured conversational cadence",
             "speed": self.speed,
             "sentence_pause_seconds": SENTENCE_PAUSE,
             "clause_pause_seconds": CLAUSE_PAUSE,
@@ -195,7 +186,7 @@ class ObsidianVoiceEngine:
             "runtime_installed": runtime_installed,
             "model_ready": ready,
             "model_directory": str(root),
-            "supported_language": "English (US)",
+            "supported_language": "English (US) for Kokoro; other languages use the device speech engine",
             "bengali_fallback": "device speech voice",
         }
 
