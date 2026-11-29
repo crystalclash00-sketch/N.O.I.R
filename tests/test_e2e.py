@@ -22,7 +22,7 @@ def test_complete_e2e_lifecycle(tmp_path: Path, monkeypatch):
     # covered by the dedicated adapter tests, while this verifies API routing/audio.
     class FakeVoiceEngine:
         def synthesize(self, text: str) -> bytes:
-            return create_wav_header(b"\\x00\\x00" * 600, sample_rate=24000)
+            return create_wav_header(b"\x00\x00" * 600, sample_rate=24000)
 
     monkeypatch.setattr(routes_voice, "get_voice_engine", lambda voice="am_onyx", speed=0.94: FakeVoiceEngine())
     app = create_app(db=db)
