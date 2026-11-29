@@ -97,15 +97,26 @@ class OllamaEngine(BaseInferenceEngine):
         )
 
     async def _stream_generate(self, payload: dict) -> AsyncIterator[str]:
-        """Stream chunks from Ollama API."""
+        """Stream actual Ollama token chunks; surface failures instead of faking output."""
         try:
             async with self._client.stream("POST", "/api/generate", json=payload) as response:
+                response.raise_for_status()
                 async for line in response.aiter_lines():
-                    if line:
+                    if not line:
+                        continue
+                    try:
                         data = json.loads(line)
-                        yield data.get("response", "")
-        except Exception:
-            yield f"[N.O.I.R. Core] Offline streaming response for {payload.get('model')}."
+                    except json.JSONDecodeError as exc:
+                        raise RuntimeError("Ollama returned an invalid streaming frame.") from exc
+                    chunk = data.get("response", "")
+                    if chunk:
+                        yield chunk
+                    if data.get("error"):
+                        raise RuntimeError(str(data["error"]))
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(f"Ollama returned HTTP {exc.response.status_code}.") from exc
+        except httpx.RequestError as exc:
+            raise RuntimeError(f"Cannot reach the local Ollama service at {self.host}: {exc}") from exc
 
     async def chat(
         self,
