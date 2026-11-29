@@ -19,6 +19,7 @@ if (-not ($profiles | Where-Object { $_.NetworkCategory -eq "Private" })) {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$env:PYTHONPATH = "$repoRoot\src;$repoRoot"
 Set-Location $repoRoot
 python -c "import uvicorn, noir.api.app" 2>$null
 if ($LASTEXITCODE -ne 0) {
@@ -26,7 +27,8 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$addresses = Get-NetIPAddress -AddressFamily IPv4 |
+$privateProfile = $profiles | Where-Object { $_.NetworkCategory -eq "Private" } | Select-Object -First 1
+$addresses = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $privateProfile.InterfaceIndex |
     Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" -and $_.AddressState -eq "Preferred" }
 $address = $addresses | Select-Object -First 1
 if (-not $address) {
