@@ -206,6 +206,24 @@ export class NoirApiClient {
     throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${platformHint} Waited ${Math.round(timeoutMs / 1000)} seconds. Last check: ${lastError}`);
   }
 
+  async transcribeAudio(audio: Blob): Promise<{ success: boolean; text: string; language?: string }> {
+    if (!this.baseUrl) throw new Error("Connect N.O.I.R. to your PC first in Settings.");
+    const response = await fetch(`${this.baseUrl}/api/v1/voice/transcribe`, {
+      method: "POST",
+      headers: {
+        "Content-Type": audio.type || "audio/webm",
+        ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+      },
+      body: audio,
+    });
+    if (!response.ok) {
+      let detail = response.statusText;
+      try { const body = await response.json(); detail = body.detail || body.error || detail; } catch { /* non-JSON response */ }
+      throw new Error(`Voice transcription failed (${response.status}): ${detail}`);
+    }
+    return response.json() as Promise<{ success: boolean; text: string; language?: string }>;
+  }
+
   async generateDeviceKey(name: string): Promise<any> {
     return this.request<any>(`${this.baseUrl}/api/v1/auth/keys/generate`, {
       method: "POST", headers: this.headers(),
