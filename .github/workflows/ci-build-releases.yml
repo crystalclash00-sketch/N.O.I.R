@@ -56,7 +56,11 @@ jobs:
           pip install -e . pyinstaller
           pyinstaller --noconfirm --clean --onefile --name noir-backend --paths src --collect-submodules noir --collect-submodules backend --collect-all kokoro_onnx --collect-all onnxruntime backend/desktop_sidecar.py
           New-Item -ItemType Directory -Force -Path "apps/desktop/src-tauri/binaries" | Out-Null
-          Copy-Item "dist/noir-backend.exe" "apps/desktop/src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe"
+          $sidecar = "apps/desktop/src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe"
+          Copy-Item "dist/noir-backend.exe" $sidecar
+          if (-not (Test-Path $sidecar) -or (Get-Item $sidecar).Length -lt 1MB) {
+            throw "The packaged N.O.I.R. backend sidecar is missing or unexpectedly small: $sidecar"
+          }
 
       - name: Build Web Frontend
         working-directory: apps/desktop
@@ -64,10 +68,12 @@ jobs:
           npm install
           npm run build
 
-      - name: Build Tauri Desktop Native Binary
+      - name: Build Tauri Desktop Native Binary (include Windows backend sidecar)
         working-directory: apps/desktop
         run: |
-          npx tauri build
+          if (!(Test-Path "src-tauri/tauri.windows.conf.json")) { throw "Windows Tauri sidecar config is missing." }
+          if (!(Test-Path "src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe")) { throw "Windows backend sidecar was not packaged." }
+          npx tauri build --config src-tauri/tauri.windows.conf.json
 
       - name: Package unsigned Windows CI builds with SHA-256 checksums
         shell: pwsh
