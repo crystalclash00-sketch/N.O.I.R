@@ -1,5 +1,5 @@
 import React from "react";
-import { BrainCircuit, CalendarDays, Network, SlidersHorizontal, Volume2, Home } from "lucide-react";
+import { CalendarDays, Network, SlidersHorizontal, Volume2, Home } from "lucide-react";
 
 export type ActiveTab = "chat" | "agenda" | "swarm" | "voice" | "settings";
 interface NavigationProps { activeTab: ActiveTab; onTabChange: (tab: ActiveTab) => void; online: boolean; }
