@@ -1,83 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, AudioLines, Globe2, ImagePlus, Code2, Sparkles, Mic, Square, X, Bot, User, RefreshCw } from "lucide-react";
+import { ArrowUp, AudioLines, Globe2, ImagePlus, Code2, Sparkles, Mic, Square, X, Bot, User, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { api, ChatMessage } from "../api/client";
-
+import { PlanetCore, PlanetState } from "./PlanetCore";
 interface ChatViewProps { online: boolean; }
 export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
-  const [messages,setMessages] = useState<ChatMessage[]>([]);
-  const [input,setInput] = useState("");
-  const [loading,setLoading] = useState(false);
-  const [listening,setListening] = useState(false);
-  const [error,setError] = useState("");
-  const [lastPrompt,setLastPrompt] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const recognitionRef = useRef<any>(null);
-
-  useEffect(() => { bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[messages,loading]);
-  useEffect(() => () => { recognitionRef.current?.stop?.(); },[]);
-
-  const sendMessage = async (value:string) => {
-    const prompt=value.trim();
-    if(!prompt || loading) return;
-    setLastPrompt(prompt); setInput(""); setError("");
-    setMessages(prev=>[...prev,{id:`u-${Date.now()}`,role:"user",content:prompt,timestamp:new Date().toLocaleTimeString()}]);
-    setLoading(true);
-    try {
-      const res=await api.sendChatMessage(prompt);
-      const answer=res?.response || res?.text || res?.content || (typeof res==="string" ? res : "The service returned an empty response.");
-      setMessages(prev=>[...prev,{id:`a-${Date.now()}`,role:"assistant",content:answer,model:res?.model || res?.model_used,timestamp:new Date().toLocaleTimeString()}]);
-    } catch(e) {
-      setError(e instanceof Error ? e.message : "Unable to reach N.O.I.R. services.");
-    } finally { setLoading(false); inputRef.current?.focus(); }
-  };
-
-  const toggleVoice = () => {
-    const SpeechRecognition=(window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if(!SpeechRecognition) { setError("Voice input is not supported in this webview. You can still type your command."); return; }
-    if(listening) { recognitionRef.current?.stop(); setListening(false); return; }
-    const recognition=new SpeechRecognition();
-    recognition.lang="en-US"; recognition.interimResults=true; recognition.continuous=false;
-    recognition.onresult=(event:any)=>{let transcript=""; for(let i=event.resultIndex;i<event.results.length;i++) transcript+=event.results[i][0].transcript; setInput(transcript);};
-    recognition.onerror=()=>setListening(false);
-    recognition.onend=()=>setListening(false);
-    recognitionRef.current=recognition; recognition.start(); setListening(true);
-  };
-
-  const suggestions=[
-    {label:"Research",icon:Globe2,prompt:"Research "},
-    {label:"Write code",icon:Code2,prompt:"Help me write "},
-    {label:"Create",icon:ImagePlus,prompt:"Help me create "},
-    {label:"Plan my day",icon:Sparkles,prompt:"Help me plan my day"}
-  ];
-
-  return <section className="intelligence-view">
-    {messages.length===0 ? <div className="welcome-stage">
-      <div className="ambient-orbit orbit-one"/><div className="ambient-orbit orbit-two"/>
-      <div className={`neural-core ${loading ? "thinking" : listening ? "listening" : ""}`} aria-label="N.O.I.R. intelligence core">
-        <div className="core-halo"/><div className="core-ring ring-a"/><div className="core-ring ring-b"/><div className="core-ring ring-c"/>
-        <div className="core-sphere"><span>N</span></div><div className="core-spark spark-a"/><div className="core-spark spark-b"/>
-      </div>
-      <div className="welcome-brand">N<span>.</span>O<span>.</span>I<span>.</span>R<span>.</span></div>
-      <div className="welcome-subtitle">NEURAL ORCHESTRATION <i/> INTELLIGENCE <i/> RESPONSE</div>
-      <div className="horizon-line"><span/></div>
-      <h1>At your command.</h1>
-      <p className="welcome-copy">What would you like me to take care of?</p>
-      <div className="suggestion-row">{suggestions.map(({label,icon:Icon,prompt})=><button key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus();}}><Icon size={15}/>{label}</button>)}</div>
-    </div> : <div className="conversation-stream">
-      {messages.map(m=><article key={m.id} className={`message-row ${m.role}`}><div className="message-avatar">{m.role==="assistant"?<Bot size={17}/>:<User size={17}/>}</div><div className="message-body"><div className="message-meta">{m.role==="assistant"?"N.O.I.R.":"YOU"}<span>{m.timestamp}</span></div><p>{m.content}</p></div></article>)}
-      {loading&&<div className="thinking-line"><span/><span/><span/> N.O.I.R. is processing</div>}
-      <div ref={bottomRef}/>
-    </div>}
-    <div className="command-dock">
-      <div className="dock-topline"><span><AudioLines size={14}/> COMMAND INTERFACE</span><span className={online?"dock-online":"dock-local"}><i/>{online?"CONNECTED":"LOCAL MODE"}</span></div>
-      <div className="command-field">
-        <button className={`voice-button ${listening?"recording":""}`} onClick={toggleVoice} title={listening?"Stop listening":"Voice input"}>{listening?<Square size={17}/>:<Mic size={19}/>}</button>
-        <textarea ref={inputRef} rows={1} value={input} onChange={e=>setInput(e.target.value)} placeholder={listening?"Listening…":"Speak or type a command…"} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage(input);}}}/>
-        {input.trim() ? <button className="send-button" onClick={()=>void sendMessage(input)} disabled={loading} title="Send command"><ArrowUp size={19}/></button> : <span className="dock-hint">ENTER ↵</span>}
-      </div>
-      {error&&<div className="inline-error"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss"><X size={14}/></button>{lastPrompt&&<button onClick={()=>void sendMessage(lastPrompt)} aria-label="Retry"><RefreshCw size={13}/></button>}</div>}
-      <div className="dock-caption">N.O.I.R. may make mistakes. Verify important actions.</div>
-    </div>
-  </section>;
+ const [messages,setMessages]=useState<ChatMessage[]>([]),[input,setInput]=useState(""),[loading,setLoading]=useState(false),[listening,setListening]=useState(false),[speaking,setSpeaking]=useState(false),[voiceEnabled,setVoiceEnabled]=useState(true),[error,setError]=useState(""),[lastPrompt,setLastPrompt]=useState("");
+ const bottomRef=useRef<HTMLDivElement>(null),inputRef=useRef<HTMLTextAreaElement>(null),recognitionRef=useRef<any>(null);
+ useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
+ useEffect(()=>()=>{recognitionRef.current?.stop?.();window.speechSynthesis?.cancel();},[]);
+ const speak=(text:string)=>{if(!voiceEnabled||!("speechSynthesis" in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.96;u.pitch=.92;u.volume=1;const v=window.speechSynthesis.getVoices();const preferred=v.find(x=>/en-US|en-GB/i.test(x.lang)&&/natural|neural|aria|guy|daniel/i.test(x.name));if(preferred)u.voice=preferred;u.onstart=()=>setSpeaking(true);u.onend=()=>setSpeaking(false);u.onerror=()=>setSpeaking(false);window.speechSynthesis.speak(u);};
+ const sendMessage=async(value:string)=>{const prompt=value.trim();if(!prompt||loading)return;window.speechSynthesis?.cancel();setSpeaking(false);setLastPrompt(prompt);setInput("");setError("");setMessages(p=>[...p,{id:`u-${Date.now()}`,role:"user",content:prompt,timestamp:new Date().toLocaleTimeString()}]);setLoading(true);try{const r=await api.sendChatMessage(prompt);const answer=r?.response||r?.text||r?.content||(typeof r==="string"?r:"The service returned an empty response.");setMessages(p=>[...p,{id:`a-${Date.now()}`,role:"assistant",content:answer,model:r?.model||r?.model_used,timestamp:new Date().toLocaleTimeString()}]);speak(answer);}catch(e){setError(e instanceof Error?e.message:"Unable to reach N.O.I.R. services.");}finally{setLoading(false);inputRef.current?.focus();}};
+ const toggleVoice=()=>{if(speaking){window.speechSynthesis.cancel();setSpeaking(false);return;}const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR){setError("Speech recognition is not supported by this device or webview. Text input remains available.");return;}if(listening){recognitionRef.current?.stop();setListening(false);return;}const r=new SR();r.lang=navigator.language||"en-US";r.interimResults=true;r.continuous=false;r.onresult=(e:any)=>{let finalText="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t;else setInput(t);}if(finalText.trim()){setInput(finalText.trim());void sendMessage(finalText.trim());}};r.onerror=()=>setListening(false);r.onend=()=>setListening(false);recognitionRef.current=r;try{r.start();setListening(true);}catch{setListening(false);setError("Microphone could not start. Check microphone permission.");}};
+ const suggestions=[{label:"Research",icon:Globe2,prompt:"Research "},{label:"Write code",icon:Code2,prompt:"Help me write "},{label:"Create",icon:ImagePlus,prompt:"Help me create "},{label:"Plan my day",icon:Sparkles,prompt:"Help me plan my day"}];
+ const state:PlanetState=listening?"listening":loading?"thinking":speaking?"speaking":"idle";
+ return <section className="intelligence-view">{messages.length===0?<div className="welcome-stage"><div className="ambient-orbit orbit-one"/><div className="ambient-orbit orbit-two"/><PlanetCore state={state}/><div className="welcome-brand">N<span>.</span>O<span>.</span>I<span>.</span>R<span>.</span></div><div className="welcome-subtitle">NEURAL ORCHESTRATION <i/> INTELLIGENCE <i/> RESPONSE</div><div className="horizon-line"><span/></div><h1>{listening?"I'm listening.":loading?"Thinking.":speaking?"Speaking.":"At your command."}</h1><p className="welcome-copy">What would you like me to take care of?</p><div className="suggestion-row">{suggestions.map(({label,icon:Icon,prompt})=><button key={label} onClick={()=>{setInput(prompt);inputRef.current?.focus();}}><Icon size={15}/>{label}</button>)}</div></div>:<div className="conversation-stream"><div className="conversation-core"><PlanetCore state={state} compact/><span>{loading?"PROCESSING":listening?"LISTENING":speaking?"SPEAKING":"READY"}</span></div>{messages.map(m=><article key={m.id} className={`message-row ${m.role}`}><div className="message-avatar">{m.role==="assistant"?<Bot size={17}/>:<User size={17}/>}</div><div className="message-body"><div className="message-meta">{m.role==="assistant"?"N.O.I.R.":"YOU"}<span>{m.timestamp}</span></div><p>{m.content}</p></div></article>)}{loading&&<div className="thinking-line"><span/><span/><span/> N.O.I.R. is processing</div>}<div ref={bottomRef}/></div>}
+ <div className="command-dock"><div className="dock-topline"><span><AudioLines size={14}/> COMMAND INTERFACE</span><span className={online?"dock-online":"dock-local"}><i/>{online?"CONNECTED":"LOCAL MODE"}</span></div><div className="command-field"><button className={`voice-button ${listening?"recording":""}`} onClick={toggleVoice} title={listening?"Stop listening":speaking?"Stop speaking":"Start voice conversation"}>{listening?<Square size={17}/>:<Mic size={19}/>}</button><textarea ref={inputRef} rows={1} value={input} onChange={e=>setInput(e.target.value)} placeholder={listening?"Listening…":"Speak or type a command…"} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void sendMessage(input);}}}/><button className="voice-button" onClick={()=>{setVoiceEnabled(v=>!v);window.speechSynthesis?.cancel();setSpeaking(false);}} title={voiceEnabled?"Mute spoken replies":"Enable spoken replies"}>{voiceEnabled?<Volume2 size={17}/>:<VolumeX size={17}/>}</button>{input.trim()?<button className="send-button" onClick={()=>void sendMessage(input)} disabled={loading}><ArrowUp size={19}/></button>:<span className="dock-hint">ENTER ↵</span>}</div>{error&&<div className="inline-error"><span>{error}</span><button onClick={()=>setError("")} aria-label="Dismiss"><X size={14}/></button>{lastPrompt&&<button onClick={()=>void sendMessage(lastPrompt)} aria-label="Retry"><RefreshCw size={13}/></button>}</div>}<div className="dock-caption">N.O.I.R. may make mistakes. Verify important actions.</div></div></section>;
 };
