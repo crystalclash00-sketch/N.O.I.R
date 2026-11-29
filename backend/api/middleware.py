@@ -48,13 +48,11 @@ class FirstPartyAuthMiddleware(BaseHTTPMiddleware):
         #    Tauri WebView on Windows, dev server) — set owner identity & full scopes
         client_host = request.client.host if request.client else ""
         origin = request.headers.get("origin", "")
-        is_local = (
-            client_host in TRUSTED_ORIGINS
-            or origin in ("tauri://localhost", "http://tauri.localhost",
-                          "http://localhost", "http://localhost:5173",
-                          "http://localhost:1420", "capacitor://localhost",
-                          "http://localhost:8000")
-        )
+        # Origin is browser-controlled metadata and can be spoofed by any client.
+        # Only an actual loopback TCP peer receives implicit owner privileges.
+        # Remote Android/LAN clients must present a scoped device API key even
+        # when their WebView Origin is capacitor://localhost.
+        is_local = client_host in TRUSTED_ORIGINS
         if is_local:
             # Grant owner identity; still validate key if provided
             auth_header = request.headers.get("Authorization", "")
