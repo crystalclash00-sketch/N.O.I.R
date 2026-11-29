@@ -16,7 +16,12 @@ pub fn run() {
                 // frontend health monitor connect to that existing instance.
                 match app.shell().sidecar("noir-backend") {
                     Ok(command) => match command.args(["--host", "127.0.0.1", "--port", "8000"]).spawn() {
-                        Ok((_events, child)) => {
+                        Ok((mut events, child)) => {
+                            // Drain sidecar stdout/stderr so a busy log pipe can
+                            // never block the backend process.
+                            tauri::async_runtime::spawn(async move {
+                                while events.recv().await.is_some() {}
+                            });
                             app.manage(BackendProcess(Mutex::new(Some(child))));
                         }
                         Err(error) => {
