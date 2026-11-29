@@ -43,6 +43,7 @@ const STORAGE_KEY_URL = "noir_api_base_url";
 const STORAGE_KEY = "noir_api_key";
 const STORAGE_KEY_VOICE = "noir_voice_id";
 const STORAGE_KEY_VOICE_SPEED = "noir_voice_speed";
+const STORAGE_KEY_VOICE_ENGINE = "noir_voice_engine";
 const STORAGE_KEY_PROVIDER = "noir_ai_provider";
 // Set VITE_NOIR_API_BASE_URL at build time for hosted/mobile deployments.
 // localhost is only valid when the backend runs on the same computer.
@@ -100,6 +101,12 @@ export class NoirApiClient {
 
   async getProviders(): Promise<{ providers: Array<{ id: string; name: string; configured: boolean; model?: string; availability?: string }> }> {
     return this.request(`${this.baseUrl}/api/v1/providers`, { headers: this.headers() });
+  }
+
+  getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "local"); }
+  setVoiceEngine(engine: string): void {
+    if (!["local", "elevenlabs"].includes(engine)) throw new Error("Unsupported N.O.I.R. voice engine.");
+    try { localStorage.setItem(STORAGE_KEY_VOICE_ENGINE, engine); } catch { /* sandboxed */ }
   }
 
   getVoice(): string { return loadFromStorage(STORAGE_KEY_VOICE, "am_onyx"); }
@@ -283,14 +290,14 @@ export class NoirApiClient {
     );
   }
 
-  async synthesizeObsidianVoice(text: string, voice: string = this.getVoice(), speed: number = this.getVoiceSpeed()): Promise<Blob> {
+  async synthesizeObsidianVoice(text: string, voice: string = this.getVoice(), speed: number = this.getVoiceSpeed(), engine: string = this.getVoiceEngine()): Promise<Blob> {
     await this.waitForBackend();
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize`, {
         method: "POST",
         headers: this.headers(),
-        body: JSON.stringify({ text, voice, speed }),
+        body: JSON.stringify({ text, voice, speed, engine, consent_external: engine === "elevenlabs" }),
       });
     } catch (e: any) {
       throw new Error(`Voice synthesis unreachable: ${e.message}`);
