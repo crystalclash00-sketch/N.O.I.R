@@ -39,13 +39,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
   synth.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   const voices=synth.getVoices();
-  const language=(navigator.language||"en-US").toLowerCase();
+  const hasBengali=/[\u0980-\u09ff]/.test(text);
+  const language=hasBengali?"bn-BD":(navigator.language||"en-US").toLowerCase();
   const languageCode=language.split("-")[0];
   const selected=voices.find(v=>v.lang.toLowerCase()===language)
    ||voices.find(v=>v.lang.toLowerCase().startsWith(languageCode+"-"))
-   ||voices.find(v=>v.lang.toLowerCase().startsWith("en"));
+   ||(!hasBengali?voices.find(v=>v.lang.toLowerCase().startsWith("en")):undefined);
   if(selected){utterance.voice=selected;utterance.lang=selected.lang;}
-  else utterance.lang=navigator.language||"en-US";
+  else utterance.lang=language;
   utterance.rate=0.96;
   utterance.pitch=0.92;
   utterance.volume=1;
