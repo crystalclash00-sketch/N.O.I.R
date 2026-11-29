@@ -105,7 +105,7 @@ export class NoirApiClient {
 
   getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "elevenlabs"); }
   setVoiceEngine(engine: string): void {
-    if (!["local", "elevenlabs"].includes(engine)) throw new Error("Unsupported N.O.I.R. voice engine.");
+    if (!["local", "elevenlabs", "fish_audio"].includes(engine)) throw new Error("Unsupported N.O.I.R. voice engine.");
     try { localStorage.setItem(STORAGE_KEY_VOICE_ENGINE, engine); } catch { /* sandboxed */ }
   }
 
@@ -297,7 +297,7 @@ export class NoirApiClient {
       res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize`, {
         method: "POST",
         headers: this.headers(),
-        body: JSON.stringify({ text, voice, speed, engine, consent_external: engine === "elevenlabs" }),
+        body: JSON.stringify({ text, voice, speed, engine, consent_external: engine !== "local" }),
       });
     } catch (e: any) {
       throw new Error(`Voice synthesis unreachable: ${e.message}`);
