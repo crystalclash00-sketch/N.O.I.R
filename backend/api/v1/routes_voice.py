@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, HTTPException, Response
 from starlette.concurrency import run_in_threadpool
 
 from noir.voice.engine import DEFAULT_SPEED, DEFAULT_VOICE, get_voice_engine, VoiceModelUnavailable
+from noir.voice.elevenlabs import ElevenLabsVoiceEngine, ElevenLabsUnavailable
 from noir.voice.stt import OfflineSTTEngine
 
 router = APIRouter()
@@ -15,6 +16,8 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
     voice: str = DEFAULT_VOICE
     speed: float = Field(default=DEFAULT_SPEED, ge=0.80, le=1.20)
+    engine: str = Field(default="local", pattern="^(local|elevenlabs)$")
+    consent_external: bool = False
 
 
 def _require_scope(request: Request, scope: str) -> None:
@@ -31,6 +34,13 @@ async def get_voice_identity(request: Request):
         "archetype": "Original warm baritone neural voice",
         "cadence": "Continuous, measured, conversational",
         "profile": get_voice_engine().get_info(),
+        "optional_elevenlabs": {
+            "enabled": True,
+            "credential_configured": bool(__import__("os").getenv("ELEVENLABS_API_KEY")),
+            "default_voice": "Eldrin",
+            "default_voice_id": "6WwXjDDEMyNmFG95zycZ",
+            "voice_id_env": "ELEVENLABS_VOICE_ID",
+        },
         "zero_paid_api": True,
         "memory_independent": True,
     }
@@ -39,6 +49,29 @@ async def get_voice_identity(request: Request):
 @router.post("/voice/synthesize")
 async def synthesize_speech(req: SynthesizeRequest, request: Request):
     _require_scope(request, "voice:synthesize")
+    if req.engine == "elevenlabs":
+        if not req.consent_external:
+            raise HTTPException(
+                status_code=400,
+                detail="ElevenLabs sends the text being spoken to an external service. Set consent_external=true to use it.",
+            )
+        try:
+            engine = ElevenLabsVoiceEngine(speed=req.speed)
+            audio_bytes = await run_in_threadpool(engine.synthesize, req.text)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ElevenLabsUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": 'inline; filename="noir-obsidian-voice.mp3"',
+                "X-Voice-Identity": "N.O.I.R. Obsidian",
+                "X-Voice-Engine": "ElevenLabs",
+            },
+        )
+
     try:
         engine = get_voice_engine(req.voice, req.speed)
         wav_bytes = await run_in_threadpool(engine.synthesize, req.text)
