@@ -226,7 +226,7 @@ export class NoirApiClient {
 
   async generateDeviceKey(name: string): Promise<any> {
     return this.request<any>(`${this.baseUrl}/api/v1/auth/keys/generate`, {
-      method: "POST", headers: this.headers(),
+      method: "POST", headers: (this.baseUrl.startsWith("http://127.0.0.1:") || this.baseUrl.startsWith("http://localhost:")) ? { "Content-Type": "application/json" } : this.headers(),
       body: JSON.stringify({ name, scopes: ["chat", "tasks:read", "tasks:write", "memory:read", "memory:write", "secretary:read", "secretary:write", "study:read", "study:write", "tools:read", "voice:synthesize", "voice:transcribe", "device:sync"], expires_in_days: 365 }),
     });
   }
