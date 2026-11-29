@@ -103,7 +103,7 @@ export class NoirApiClient {
     return this.request(`${this.baseUrl}/api/v1/providers`, { headers: this.headers() });
   }
 
-  getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "elevenlabs"); }
+  getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "local"); }
   setVoiceEngine(engine: string): void {
     if (!["local", "elevenlabs", "fish_audio"].includes(engine)) throw new Error("Unsupported N.O.I.R. voice engine.");
     try { localStorage.setItem(STORAGE_KEY_VOICE_ENGINE, engine); } catch { /* sandboxed */ }
