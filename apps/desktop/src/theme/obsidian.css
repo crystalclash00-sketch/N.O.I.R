@@ -144,3 +144,5 @@ button{cursor:pointer}
   .command-dock{margin-top:2px}
 }
 @media(prefers-reduced-motion:reduce){.mobile-bottom-nav *{animation:none!important;transition:none!important}}
+
+// N.O.I.R. cinematic initialization layer
