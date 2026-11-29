@@ -32,6 +32,8 @@ N.O.I.R. is built with absolute adherence to the **Zero-Paid-API Doctrine**:
 
 Detailed installation, hardware optimization, and deployment procedures are documented in [SETUP_NOIR.md](SETUP_NOIR.md).
 
+The upstream licence review, architecture choices, and phased integration plan are documented in [UPSTREAM_INTEGRATION_AND_ROADMAP.md](docs/UPSTREAM_INTEGRATION_AND_ROADMAP.md).
+
 ### Quick CLI Usage
 ```bash
 # Check system health and hardware headroom
