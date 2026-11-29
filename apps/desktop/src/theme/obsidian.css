@@ -189,3 +189,17 @@ button{cursor:pointer}
 .noir-skill-select:focus{border-color:rgba(99,213,255,.75);box-shadow:0 0 0 2px rgba(54,163,255,.12)}
 .noir-skill-select option{background:#071426;color:#dff5ff}
 @media(max-width:700px){.skill-picker-row{margin-bottom:5px;font-size:6px}.noir-skill-select{font-size:10px;min-height:30px}}
+
+
+/* N.O.I.R. neural-link diagnostics and restrained cinematic HUD motion */
+.noir-shell:after{content:"";position:absolute;inset:-30% 0;z-index:3;pointer-events:none;opacity:.13;background:linear-gradient(180deg,transparent 0%,rgba(77,190,255,.10) 49.7%,rgba(127,112,255,.12) 50%,transparent 51%);background-size:100% 9px;animation:noirScan 18s linear infinite;mix-blend-mode:screen}
+@keyframes noirScan{from{transform:translateY(-22%)}to{transform:translateY(22%)}}
+.connection-state{transition:color .25s ease,text-shadow .25s ease}
+.connection-state.is-online{ text-shadow:0 0 16px rgba(53,214,173,.25)}
+.connection-state.is-offline{color:#e6bd78}
+.connection-state.is-offline i{animation:linkPulse 1.6s ease-in-out infinite}
+@keyframes linkPulse{0%,100%{opacity:.55;box-shadow:0 0 4px currentColor}50%{opacity:1;box-shadow:0 0 13px currentColor}}
+.command-dock{transition:border-color .25s ease,box-shadow .25s ease}
+.command-dock:focus-within{border-color:rgba(83,202,255,.42);box-shadow:0 12px 55px rgba(0,0,0,.35),0 0 38px rgba(25,145,255,.13),inset 0 1px rgba(255,255,255,.05)}
+.message-body p{backdrop-filter:blur(14px)}
+@media(prefers-reduced-motion:reduce){.noir-shell:after,.connection-state.is-offline i{animation:none}}
