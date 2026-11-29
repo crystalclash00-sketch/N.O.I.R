@@ -79,20 +79,40 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    source.start(0);
    setSpeaking(true);
   }catch(localError){
-   if(api.getVoiceEngine()==="elevenlabs"){
-    setSpeaking(false);
-    const detail=localError instanceof Error?localError.message:"Unknown ElevenLabs error";
-    setError(`N.O.I.R. ElevenLabs speech failed: ${detail}. Check the backend API key and voice access.`);
-    return;
+   let cloudFailure="";
+   if(api.getVoiceEngine()!=="local"){
+    cloudFailure=localError instanceof Error?localError.message:"The selected cloud voice failed.";
+    try{
+     const fallbackBlob=await api.synthesizeObsidianVoice(text,api.getVoice(),api.getVoiceSpeed(),"local");
+     const AudioContextClass=window.AudioContext||(window as any).webkitAudioContext;
+     if(!AudioContextClass)throw new Error("This device does not support local audio playback.");
+     const fallbackContext=audioContextRef.current||(audioContextRef.current=new AudioContextClass());
+     await fallbackContext.resume();
+     const decoded=await fallbackContext.decodeAudioData(await fallbackBlob.arrayBuffer());
+     const source=fallbackContext.createBufferSource();
+     source.buffer=decoded;
+     source.connect(fallbackContext.destination);
+     source.onended=()=>{if(audioSourceRef.current===source){audioSourceRef.current=null;setSpeaking(false);}};
+     audioSourceRef.current=source;
+     source.start(0);
+     setVoiceEngineLabel("LOCAL FALLBACK");
+     setSpeaking(true);
+     setError(`The selected cloud voice was unavailable (${cloudFailure}). N.O.I.R. continued with its offline voice.`);
+     return;
+    }catch(fallbackError){
+     cloudFailure+=`; offline voice fallback: ${fallbackError instanceof Error?fallbackError.message:"unavailable"}`;
+    }
    }
    try{
     setVoiceEngineLabel("DEVICE VOICE");
     await speakWithDeviceVoice(text);
-    setError("Local neural speech was unavailable, so N.O.I.R. used your device's speech voice.");
+    setError(cloudFailure
+     ?`Cloud and local neural speech were unavailable (${cloudFailure}); N.O.I.R. used your device voice.`
+     :"Local neural speech was unavailable, so N.O.I.R. used your device's speech voice.");
    }catch(deviceError){
     setSpeaking(false);
     const detail=deviceError instanceof Error?deviceError.message:(localError instanceof Error?localError.message:"Unknown audio error");
-    setError(`N.O.I.R. could not speak this reply: ${detail}`);
+    setError(`N.O.I.R. could not speak this reply: ${cloudFailure?cloudFailure+"; ":""}${detail}`);
    }
   }
  };
