@@ -103,7 +103,7 @@ export class NoirApiClient {
     return this.request(`${this.baseUrl}/api/v1/providers`, { headers: this.headers() });
   }
 
-  getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "local"); }
+  getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "elevenlabs"); }
   setVoiceEngine(engine: string): void {
     if (!["local", "elevenlabs", "fish_audio"].includes(engine)) throw new Error("Unsupported N.O.I.R. voice engine.");
     try { localStorage.setItem(STORAGE_KEY_VOICE_ENGINE, engine); } catch { /* sandboxed */ }
@@ -288,6 +288,35 @@ export class NoirApiClient {
       `${this.baseUrl}/api/v1/study/hsc/formulas?${params.toString()}`,
       { headers: this.headers() }
     );
+  }
+
+
+  /** Stream ElevenLabs MP3 chunks progressively; API credentials stay on the backend. */
+  async streamObsidianVoice(text: string, speed: number = this.getVoiceSpeed(), signal?: AbortSignal): Promise<Response> {
+    await this.waitForBackend();
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize/stream`, {
+        method: "POST",
+        headers: this.headers(),
+        signal,
+        body: JSON.stringify({
+          text,
+          speed,
+          engine: "elevenlabs",
+          consent_external: true,
+        }),
+      });
+    } catch (e: any) {
+      throw new Error(`Streaming voice connection failed: ${e.message}`);
+    }
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { const body = await res.json(); detail = body.detail || body.error || detail; } catch { /* non-JSON response */ }
+      throw new Error(`Streaming voice failed (${res.status}): ${detail}`);
+    }
+    if (!res.body) throw new Error("This device does not support streamed audio responses.");
+    return res;
   }
 
   async synthesizeObsidianVoice(text: string, voice: string = this.getVoice(), speed: number = this.getVoiceSpeed(), engine: string = this.getVoiceEngine()): Promise<Blob> {
