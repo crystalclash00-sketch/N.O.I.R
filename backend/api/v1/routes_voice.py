@@ -38,11 +38,11 @@ async def get_voice_identity(request: Request):
     _require_scope(request, "voice:synthesize")
     elevenlabs_configured = bool(os.getenv("ELEVENLABS_API_KEY"))
     return {
-        "identity": "N.O.I.R. Obsidian",
-        "archetype": "Original warm baritone neural voice",
+        "identity": "N.O.I.R. Eldrin",
+        "archetype": "Eldrin neural voice with measured conversational delivery",
         "cadence": "Continuous, measured, conversational",
         "profile": get_voice_engine().get_info(),
-        "default_engine": "local",
+        "default_engine": "elevenlabs" if elevenlabs_configured else "local",
         "optional_elevenlabs": {
             "available": elevenlabs_configured,
             "credential_configured": elevenlabs_configured,
