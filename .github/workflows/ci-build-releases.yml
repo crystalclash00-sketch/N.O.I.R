@@ -62,6 +62,27 @@ jobs:
             throw "The packaged N.O.I.R. backend sidecar is missing or unexpectedly small: $sidecar"
           }
 
+      - name: Smoke-test packaged Windows backend sidecar
+        shell: pwsh
+        run: |
+          $sidecar = "apps/desktop/src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe"
+          $port = 18765
+          $process = Start-Process -FilePath $sidecar -ArgumentList @("--host", "127.0.0.1", "--port", "$port") -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              if ($process.HasExited) { throw "N.O.I.R. backend sidecar exited during startup (code $($process.ExitCode))." }
+              try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/health" -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw "Packaged N.O.I.R. backend did not answer its health endpoint within 45 seconds." }
+            Write-Host "Packaged backend health endpoint returned HTTP 200."
+          } finally {
+            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+
       - name: Build Web Frontend
         working-directory: apps/desktop
         run: |
