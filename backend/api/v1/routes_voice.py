@@ -1,6 +1,8 @@
 """Authenticated N.O.I.R. neural voice endpoints."""
 from __future__ import annotations
 
+import os
+
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, HTTPException, Response
 from starlette.concurrency import run_in_threadpool
@@ -17,7 +19,9 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
     voice: str = DEFAULT_VOICE
     speed: float = Field(default=DEFAULT_SPEED, ge=0.80, le=1.20)
-    engine: str = Field(default="elevenlabs", pattern="^(local|elevenlabs|fish_audio)$")
+    # Local-first is essential: the desktop/mobile client can send only {text}
+    # and must never accidentally depend on a paid provider credential.
+    engine: str = Field(default="local", pattern="^(local|elevenlabs|fish_audio)$")
     consent_external: bool = False
     fish_voice_id: str | None = Field(default=None, max_length=128)
 
@@ -31,20 +35,23 @@ def _require_scope(request: Request, scope: str) -> None:
 @router.get("/voice/identity")
 async def get_voice_identity(request: Request):
     _require_scope(request, "voice:synthesize")
+    elevenlabs_configured = bool(os.getenv("ELEVENLABS_API_KEY"))
     return {
         "identity": "N.O.I.R. Obsidian",
         "archetype": "Original warm baritone neural voice",
         "cadence": "Continuous, measured, conversational",
         "profile": get_voice_engine().get_info(),
+        "default_engine": "local",
         "optional_elevenlabs": {
-            "enabled": True,
-            "credential_configured": bool(__import__("os").getenv("ELEVENLABS_API_KEY")),
-            "default_voice": "Eldrin",
-            "default_voice_id": "6WwXjDDEMyNmFG95zycZ",
+            "available": elevenlabs_configured,
+            "credential_configured": elevenlabs_configured,
+            "voice_id_configured": bool(os.getenv("ELEVENLABS_VOICE_ID")),
             "voice_id_env": "ELEVENLABS_VOICE_ID",
+            "requires_explicit_external_consent": True,
         },
         "fish_audio": FishAudioVoiceEngine().get_info(),
-        "zero_paid_api": False,
+        "local_voice_zero_paid_api": True,
+        "external_voice_requires_opt_in": True,
         "memory_independent": True,
     }
 
