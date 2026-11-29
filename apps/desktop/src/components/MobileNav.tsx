@@ -22,7 +22,7 @@ const TABS: { id: ActiveTab; label: string; Icon: React.FC<{ className?: string 
 export const MobileNav: React.FC<MobileNavProps> = ({ activeTab, onTabChange }) => {
   return (
     <nav
-      className="
+      className="mobile-bottom-nav 
         w-full bg-obsidian-900/95 backdrop-blur border-t border-slate-800/80
         flex items-center justify-around
         px-1 pb-safe pt-1
