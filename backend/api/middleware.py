@@ -13,7 +13,6 @@ from backend.auth.manager import AuthManager
 # Endpoints exempt from mandatory authentication
 PUBLIC_PREFIXES = (
     "/api/v1/health",
-    "/api/v1/chat",       # Allow unauthenticated chat from localhost desktop/app
     "/api/docs",
     "/api/redoc",
     "/api/openapi.json",
@@ -42,7 +41,7 @@ class FirstPartyAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # 2. Allow public health, doc, and chat endpoints
-        if any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
+        if path in PUBLIC_PREFIXES:
             return await call_next(request)
 
         # 3. Treat requests from loopback/localhost as first-party (desktop app,
