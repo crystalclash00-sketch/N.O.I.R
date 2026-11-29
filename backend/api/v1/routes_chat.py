@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from noir.router.cognitive_router import CognitiveRouter
 from noir.memory.store import MemoryStore
 from noir.memory.context_assembler import ContextAssembler
+from noir.skills.registry import get_default_skill_registry
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ class ChatRequest(BaseModel):
     consensus: bool = False
     consent_external: bool = False
     enable_memory: bool = True
+    skill_id: Optional[str] = None
 
 
 @router.post("/chat")
@@ -50,6 +52,14 @@ async def chat(req: ChatRequest, request: Request):
         assembler = ContextAssembler(store=store)
         grounding_context = assembler.assemble(query=input_text, user_id=user_id, top_k=3)
     effective_prompt = f"{grounding_context}\n\n{input_text}".strip() if grounding_context else input_text
+    if req.skill_id:
+        skill = get_default_skill_registry().get(req.skill_id)
+        if skill is None:
+            raise HTTPException(status_code=404, detail="Requested skill was not found.")
+        effective_prompt = (
+            f"[N.O.I.R. active skill: {skill.name}]\\n"
+            f"{skill.instructions}\\n\\n{effective_prompt}"
+        )
     cognitive_router = CognitiveRouter()
 
     if req.stream:
