@@ -23,6 +23,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
  const bottomRef=useRef<HTMLDivElement>(null);
  const inputRef=useRef<HTMLTextAreaElement>(null);
  const recognitionRef=useRef<any>(null);
+ const mediaRecorderRef=useRef<MediaRecorder|null>(null);
+ const mediaStreamRef=useRef<MediaStream|null>(null);
  const audioContextRef=useRef<AudioContext|null>(null);
  const audioSourceRef=useRef<AudioBufferSourceNode|null>(null);
  const audioElementRef=useRef<HTMLAudioElement|null>(null);
@@ -32,7 +34,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
 
  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
  useEffect(()=>{let active=true;api.getSkills().then(r=>{if(active)setSkills(r.skills);}).catch(()=>{});return()=>{active=false;};},[]);
- useEffect(()=>()=>{recognitionRef.current?.stop?.();window.speechSynthesis?.cancel();speechAbortRef.current?.abort();audioElementRef.current?.pause();try{audioSourceRef.current?.stop();}catch{};void audioContextRef.current?.close();},[]);
+ useEffect(()=>()=>{recognitionRef.current?.stop?.();try{mediaRecorderRef.current?.stop();}catch{};mediaStreamRef.current?.getTracks().forEach(track=>track.stop());window.speechSynthesis?.cancel();speechAbortRef.current?.abort();audioElementRef.current?.pause();try{audioSourceRef.current?.stop();}catch{};void audioContextRef.current?.close();},[]);
 
  const speakWithDeviceVoice=(text:string)=>new Promise<void>((resolve,reject)=>{
   const synth=window.speechSynthesis;
@@ -271,10 +273,51 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
   }
  };
 
+ const startRecorderFallback=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){
+   setError("This Android WebView cannot access the microphone. Update Android System WebView or use text input.");
+   return;
+  }
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   const mimeType=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":MediaRecorder.isTypeSupported("audio/mp4")?"audio/mp4":"";
+   const recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);
+   const chunks:BlobPart[]=[];
+   mediaStreamRef.current=stream;
+   mediaRecorderRef.current=recorder;
+   recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+   recorder.onerror=()=>{setListening(false);setError("Android microphone recording failed. Check app microphone permission.");};
+   recorder.onstop=async()=>{
+    setListening(false);
+    stream.getTracks().forEach(track=>track.stop());
+    mediaStreamRef.current=null;
+    mediaRecorderRef.current=null;
+    const audio=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+    if(audio.size<128){setError("No clear audio was captured. Tap the microphone and try again.");return;}
+    try{
+     setLoading(true);
+     const result=await api.transcribeAudio(audio);
+     if(!result.success||!result.text?.trim())throw new Error("No speech was recognized. Try again closer to the microphone.");
+     await sendMessage(result.text.trim());
+    }catch(error){setError(error instanceof Error?error.message:"Voice transcription failed.");setLoading(false);}
+   };
+   recorder.start();
+   setListening(true);
+   setError("");
+  }catch(error){
+   setListening(false);
+   setError(error instanceof Error?error.message:"Microphone permission was denied or unavailable.");
+  }
+ };
+
  const toggleVoice=()=>{
   if(speaking){stopSpeaking();return;}
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
-  if(!SR){setError("Speech recognition is not supported by this device or webview. Text input remains available.");return;}
+  if(!SR){
+   if(listening){try{mediaRecorderRef.current?.stop();}catch{setListening(false);}return;}
+   void startRecorderFallback();
+   return;
+  }
   if(listening){recognitionRef.current?.stop();setListening(false);return;}
   const r=new SR();
   r.lang=navigator.language||"en-US";
