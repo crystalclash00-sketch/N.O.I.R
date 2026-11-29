@@ -113,7 +113,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    const result=await api.streamChatMessage(prompt,chunk=>{
     answer+=chunk;
     setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer}:m));
-   },undefined,selectedSkill||undefined);
+   },undefined,selectedSkill||undefined,api.getProvider());
    setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer||"The model returned an empty response.",model:result.model}:m));
    if(answer.trim())void speak(answer);
   }catch(e){
