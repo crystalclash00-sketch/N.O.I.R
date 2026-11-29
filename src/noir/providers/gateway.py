@@ -10,6 +10,8 @@ from typing import Any
 
 import httpx
 
+from noir.router.credential_stripper import strip_sensitive_credentials
+
 PROVIDERS: dict[str, dict[str, str]] = {
     "gemini": {"label": "Google Gemini", "key": "GEMINI_API_KEY", "model": "gemini-2.5-flash"},
     "openai": {"label": "OpenAI", "key": "OPENAI_API_KEY", "model": "gpt-4.1-mini"},
@@ -63,6 +65,8 @@ async def generate(provider: str, prompt: str, *, google_search: bool = False) -
     if not api_key:
         raise ProviderUnavailable(f"{meta['label']} is not configured. Set {meta['key']} in the backend environment.")
 
+    # Strip obvious credentials and personal contact strings before forwarding.
+    prompt = strip_sensitive_credentials(prompt)
     model = os.getenv(f"NOIR_{name.upper()}_MODEL", meta["model"])
     timeout = httpx.Timeout(90.0, connect=15.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
