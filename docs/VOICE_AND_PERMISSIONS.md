@@ -7,13 +7,27 @@ The quantized English model and voice pack are downloaded on first use, SHA-256 
 and kept in the user's local model directory. Once installed, synthesis runs locally and
 does not require a paid TTS API. The model is not bundled into the Git repository or APK.
 
-The default voice is an original N.O.I.R. presentation profile: low-register, warm,
-measured and clear. The system does not pitch-shift a synthetic tone and call it speech.
-It preserves the model's natural timbre and applies only safe output limiting.
+The default N.O.I.R. Obsidian profile is an original weighted blend of the included
+`am_michael` and `bm_george` speaker embeddings. It is designed as a warm, composed
+baritone; it is not presented as a copy of the YouTube speaker or an ElevenLabs voice.
+Speech uses continuous synthesis with explicit sentence and clause pauses to reduce
+the clipped, announcement-like cadence of independently generated chunks. This mode
+uses more inference work than ordinary batch synthesis, so response generation can
+take longer on CPU-only hardware.
 
 The current model profile is English (US). Bengali-script replies must use a Bengali
 voice supplied by the device until a properly licensed, locally runnable Bengali model
 is integrated. The client must not claim Bengali neural TTS is available when it is not.
+
+### Hardware and quality limits
+
+The current int8 ONNX model is selected to keep local inference practical on modest PCs.
+The original voice blend and continuous prosody improve identity and cadence, but they
+cannot guarantee studio-quality or exact human speech. N.O.I.R. must not silently call
+a remote voice API or require an ElevenLabs key. A future optional high-quality engine
+must be separately benchmarked on supported Windows and Android devices before being
+made the default. On an 8 GB RAM PC with integrated graphics, larger generative speech
+models may be slow or exceed available memory.
 
 ## Permission defaults
 
