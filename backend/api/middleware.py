@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Optional
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -18,8 +17,8 @@ PUBLIC_PREFIXES = (
     "/api/openapi.json",
 )
 
-# Source addresses always treated as first-party (loopback / Tauri / Capacitor)
-TRUSTED_ORIGINS = {
+# TCP peers always treated as first-party when they are truly loopback.
+TRUSTED_LOOPBACK_HOSTS = {
     "127.0.0.1",
     "localhost",
     "::1",
@@ -47,12 +46,11 @@ class FirstPartyAuthMiddleware(BaseHTTPMiddleware):
         # 3. Treat requests from loopback/localhost as first-party (desktop app,
         #    Tauri WebView on Windows, dev server) — set owner identity & full scopes
         client_host = request.client.host if request.client else ""
-        origin = request.headers.get("origin", "")
         # Origin is browser-controlled metadata and can be spoofed by any client.
         # Only an actual loopback TCP peer receives implicit owner privileges.
         # Remote Android/LAN clients must present a scoped device API key even
         # when their WebView Origin is capacitor://localhost.
-        is_local = client_host in TRUSTED_ORIGINS
+        is_local = client_host in TRUSTED_LOOPBACK_HOSTS
         if is_local:
             # Grant owner identity; still validate key if provided
             auth_header = request.headers.get("Authorization", "")
