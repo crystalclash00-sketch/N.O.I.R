@@ -24,18 +24,16 @@ def test_memory_guard_limits():
 
 
 @pytest.mark.asyncio
-async def test_ollama_engine_fallback():
-    engine = OllamaEngine(host="http://localhost:11434")
+async def test_ollama_engine_surfaces_unavailable_service():
+    import httpx
 
-    # When Ollama daemon is offline or online, generate returns clean GenerationResponse
-    res = await engine.generate("Calculate 2 + 2")
-    assert res.text != ""
-    assert res.model == "qwen2.5:1.5b"
+    engine = OllamaEngine(host="http://127.0.0.1:1")
 
-    # Test chat
-    chat_res = await engine.chat([ChatMessage(role="user", content="Hello N.O.I.R.")])
-    assert chat_res.text != ""
+    with pytest.raises(RuntimeError, match="Cannot reach Ollama"):
+        await engine.generate("Calculate 2 + 2")
 
-    # Test unload
-    unloaded = await engine.unload("qwen2.5:1.5b")
-    assert unloaded is True
+    with pytest.raises(RuntimeError, match="Cannot reach Ollama"):
+        await engine.chat([ChatMessage(role="user", content="Hello N.O.I.R.")])
+
+    # Cleanup remains safe when the local daemon is already offline.
+    assert await engine.unload("qwen2.5:1.5b") is True
