@@ -98,7 +98,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
        const onError=()=>{sourceBuffer.removeEventListener("updateend",onUpdate);sourceBuffer.removeEventListener("error",onError);rej(new Error("Audio buffer append failed."));};
        sourceBuffer.addEventListener("updateend",onUpdate,{once:true});
        sourceBuffer.addEventListener("error",onError,{once:true});
-       sourceBuffer.appendBuffer(chunk);
+       sourceBuffer.appendBuffer(chunk.buffer.slice(chunk.byteOffset,chunk.byteOffset+chunk.byteLength) as ArrayBuffer);
       });
       while(true){
        const {value,done}=await reader.read();
@@ -141,6 +141,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
 
  const speak=async(text:string)=>{
   if(!voiceEnabled)return;
+  const speechEpoch=speechEpochRef.current;
   try{
    const AudioContextClass=window.AudioContext||(window as any).webkitAudioContext;
    if(!AudioContextClass)throw new Error("This device does not support local audio playback.");
@@ -167,6 +168,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    source.start(0);
    setSpeaking(true);
   }catch(localError){
+   if(speechEpoch!==speechEpochRef.current)return;
    let cloudFailure="";
    if(api.getVoiceEngine()==="elevenlabs")elevenLabsUnavailableRef.current=true;
    if(api.getVoiceEngine()!=="local"){
@@ -222,6 +224,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
   const prompt=value.trim();
   if(!prompt||loading)return;
   stopSpeaking();
+  elevenLabsUnavailableRef.current=false;
   setLastPrompt(prompt);
   setInput("");
   setError("");
