@@ -52,3 +52,16 @@ N.O.I.R. incorporates or interfaces with the following open-source technologies:
 - **FastAPI:** MIT License (Copyright (c) 2018 Sebastián Ramírez).
 - **SQLite:** Public Domain.
 - **Ollama:** MIT License (Copyright (c) 2023 Ollama).
+
+---
+
+## 4. Reference-Only Product Research: Roamies
+
+The project owner selected an independent implementation approach after reviewing [KenKaiii/Roamies](https://github.com/KenKaiii/Roamies), which is distributed under GNU AGPL-3.0.
+
+- Roamies is used only as a product and architecture reference for feature planning.
+- No Roamies source code is incorporated, copied, translated, or adapted into N.O.I.R. by this work.
+- N.O.I.R. features inspired by this review are independently implemented against N.O.I.R.'s existing architecture.
+- This reference-only review does not change N.O.I.R.'s stated Apache-2.0 licensing direction and does not make Roamies a N.O.I.R. dependency.
+
+See [docs/ROAMIES_INSPIRED_IMPLEMENTATION.md](docs/ROAMIES_INSPIRED_IMPLEMENTATION.md) for the clean-room implementation plan and current capability boundaries.
