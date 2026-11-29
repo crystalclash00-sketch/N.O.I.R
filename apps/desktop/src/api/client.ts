@@ -129,6 +129,60 @@ export class NoirApiClient {
     });
   }
 
+  /** Consume the backend's Server-Sent Events stream and forward real model tokens. */
+  async streamChatMessage(
+    prompt: string,
+    onToken: (chunk: string) => void,
+    context?: Record<string, any>
+  ): Promise<{ model?: string }> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/api/v1/chat`, {
+        method: "POST",
+        headers: this.headers(),
+        body: JSON.stringify({ prompt, context: context || {}, stream: true }),
+      });
+    } catch (networkErr: any) {
+      throw new Error(`N.O.I.R. backend unreachable at ${this.baseUrl}. Check that the backend is running and that this device can reach its address. (${networkErr.message})`);
+    }
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { const body = await res.json(); detail = body.detail || body.error || JSON.stringify(body); } catch { /* non-JSON response */ }
+      throw new Error(`Chat stream failed (${res.status}): ${detail}`);
+    }
+    if (!res.body) throw new Error("This device does not support streaming responses.");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let model: string | undefined;
+    let streamError: string | undefined;
+    const consume = (frame: string) => {
+      const dataLine = frame.split("\n").find(line => line.startsWith("data: "));
+      if (!dataLine) return;
+      let event: any;
+      try { event = JSON.parse(dataLine.slice(6)); } catch { return; }
+      if (event.event === "token" && typeof event.chunk === "string") onToken(event.chunk);
+      if (event.event === "done") model = event.model;
+      if (event.event === "error") streamError = event.message || "The inference stream failed.";
+    };
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+        for (const frame of frames) consume(frame);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) consume(buffer);
+    } finally {
+      reader.releaseLock();
+    }
+    if (streamError) throw new Error(streamError);
+    return { model };
+  }
+
   async getAgenda(): Promise<AgendaData> {
     return this.request<AgendaData>(`${this.baseUrl}/api/v1/secretary/agenda`, {
       headers: this.headers(),
