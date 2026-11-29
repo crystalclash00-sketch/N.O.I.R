@@ -2,17 +2,23 @@
 import io
 import wave
 import pytest
+import numpy as np
 
 from noir.voice.identity import OBSIDIAN_VOICE
 from noir.voice.engine import ObsidianVoiceEngine, VoiceModelUnavailable
 
 
 class FakeKokoro:
-    def create(self, text, voice, speed, lang):
+    def get_voice_style(self, voice):
+        assert voice in {"am_michael", "bm_george"}
+        return np.array([1.0, 0.0]) if voice == "am_michael" else np.array([0.0, 1.0])
+
+    def create(self, text, voice, speed, lang, **kwargs):
         assert text == "System operational."
-        assert voice == "am_onyx"
-        assert speed == 0.94
+        assert np.allclose(voice, np.array([0.65, 0.35]))
+        assert speed == 0.96
         assert lang == "en-us"
+        assert kwargs["continuous"] is True
         return [0.0, 0.2, -0.2, 0.1] * 100, 24000
 
 
