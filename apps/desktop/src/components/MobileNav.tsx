@@ -3,7 +3,7 @@
  * Provides thumb-friendly, full-width, icon-first tab navigation.
  */
 import React from "react";
-import { MessageSquare, Calendar, BookOpen, Network, Volume2, Sliders } from "lucide-react";
+import { MessageSquare, Calendar, Network, Volume2, Sliders } from "lucide-react";
 import { ActiveTab } from "./Navigation";
 
 interface MobileNavProps {
@@ -14,7 +14,6 @@ interface MobileNavProps {
 const TABS: { id: ActiveTab; label: string; Icon: React.FC<{ className?: string }> }[] = [
   { id: "chat",     label: "Chat",    Icon: MessageSquare },
   { id: "agenda",   label: "Day",     Icon: Calendar },
-  { id: "study",    label: "Study",   Icon: BookOpen },
   { id: "swarm",    label: "Swarm",   Icon: Network },
   { id: "voice",    label: "Voice",   Icon: Volume2 },
   { id: "settings", label: "Config",  Icon: Sliders },
