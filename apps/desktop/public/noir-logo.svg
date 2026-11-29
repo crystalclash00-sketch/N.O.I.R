@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+<defs><radialGradient id="p" cx="0" cy="0" r="1" gradientTransform="matrix(110 110 -110 110 85 58)" gradientUnits="userSpaceOnUse"><stop stop-color="#B8F6FF"/><stop offset=".28" stop-color="#258DFF"/><stop offset=".7" stop-color="#292C83"/><stop offset="1" stop-color="#070B18"/></radialGradient><linearGradient id="r" x1="20" x2="236" y1="65" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#69E8FF"/><stop offset=".55" stop-color="#477EFF"/><stop offset="1" stop-color="#B18AFF"/></linearGradient></defs>
+<circle cx="128" cy="128" r="76" fill="url(#p)" stroke="#7AEAFF" stroke-opacity=".8" stroke-width="2"/>
+<path d="M55 120c33-27 112-38 151-8M62 155c39 18 91 14 132-8" stroke="#9DEEFF" stroke-opacity=".55" stroke-width="2"/>
+<ellipse cx="128" cy="128" rx="116" ry="43" stroke="url(#r)" stroke-width="5" transform="rotate(-25 128 128)"/>
+<ellipse cx="128" cy="128" rx="101" ry="31" stroke="#8A8BFF" stroke-opacity=".55" stroke-width="1.5" transform="rotate(34 128 128)"/>
+<circle cx="211" cy="80" r="7" fill="#C5F9FF"/><circle cx="44" cy="171" r="4" fill="#A58AFF"/>
+<path d="M128 92v72m-22-50h44" stroke="#E3FBFF" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+</svg>
