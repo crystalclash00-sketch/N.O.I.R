@@ -162,7 +162,11 @@ export class NoirApiClient {
     } catch (e: any) {
       throw new Error(`Voice synthesis unreachable: ${e.message}`);
     }
-    if (!res.ok) throw new Error(`Voice synthesis failed: ${res.statusText}`);
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { const body = await res.json(); detail = body.detail || body.error || detail; } catch { /* WAV or plain-text error */ }
+      throw new Error(`Voice synthesis failed (${res.status}): ${detail}`);
+    }
     return res.blob();
   }
 }
