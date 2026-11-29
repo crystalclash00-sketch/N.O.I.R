@@ -1,7 +1,7 @@
 # N.O.I.R.
 ## Neural Orchestration, Intelligence & Response
 ### Autonomous Hybrid Multi-Agent AI Ecosystem
-**Independent Identity • First-Party Permanent API • Zero Paid AI APIs • Original Neural Voice • Windows + Android**
+**Independent Identity • First-Party Permanent API • Local-First Optional AI Providers • Original Neural Voice • Windows + Android**
 
 ---
 
@@ -10,8 +10,8 @@
 **N.O.I.R.** is a complete, independent, autonomous multimodal personal AI ecosystem. It unifies advanced AI reasoning, autonomous task orchestration, persistent long-term memory, academic research coaching, software architecture, personal secretary workflows, and computer automation into one cohesive architecture.
 
 N.O.I.R. is built with absolute adherence to the **Zero-Paid-API Doctrine**:
-- **Zero Third-Party AI Subscriptions:** No OpenAI, Claude, Gemini, or DeepSeek paid keys required.
-- **Local-First Sovereignty:** Runs primary intelligence on quantized open-source models (Ollama / llama.cpp) directly on host hardware.
+- **Local-First, No Mandatory AI Subscription:** N.O.I.R. defaults to local Ollama and works without hosted-provider credentials. Optional Gemini, OpenAI, Claude, Grok, and DeepSeek API adapters can be enabled with owner-supplied credentials and explicit per-request consent.
+- **Local-First Sovereignty:** Runs primary intelligence on quantized open-source models (Ollama / llama.cpp) directly on host hardware. Hosted providers are optional and never silently selected.
 - **First-Party Permanent API:** N.O.I.R. owns and controls its API endpoints, authentication keys, database schema, and synchronization bridges.
 - **Original Obsidian Neural Voice:** A distinctive, composed baritone identity supporting English, Bengali, and Banglish speech.
 - **Desktop & Mobile Parity:** Dedicated native Windows client (Tauri v2 + React 19) and Android mobile client sharing unified state.
