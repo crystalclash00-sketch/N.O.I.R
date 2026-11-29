@@ -21,6 +21,23 @@ export const SettingsView: React.FC = () => {
     catch (error) { setDiagnosticError(error instanceof Error ? error.message : "Backend diagnostics failed."); }
     finally { setCheckingDiagnostics(false); }
   };
+  const [generatingMobileKey, setGeneratingMobileKey] = useState(false);
+  const [generatedMobileKey, setGeneratedMobileKey] = useState("");
+  const [mobileKeyError, setMobileKeyError] = useState("");
+  const createMobileKey = async () => {
+    setGeneratingMobileKey(true);
+    setMobileKeyError("");
+    setGeneratedMobileKey("");
+    try {
+      const result = await api.generateDeviceKey("N.O.I.R. Android phone");
+      setGeneratedMobileKey(result.key.api_key);
+      setApiKey(result.key.api_key);
+    } catch (error) {
+      setMobileKeyError(error instanceof Error ? error.message : "Could not create the mobile key.");
+    } finally {
+      setGeneratingMobileKey(false);
+    }
+  };
   const handleSave = () => {
     api.setBaseUrl(url);
     api.setApiKey(apiKey);
@@ -38,7 +55,7 @@ export const SettingsView: React.FC = () => {
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1 flex items-center space-x-1.5"><Globe className="w-3.5 h-3.5 text-cyan-400" /><span>First-Party API Gateway URL</span></label>
           <input type="text" className="w-full bg-obsidian-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-slate-100 font-mono outline-none focus:border-purple-500" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <p className="text-[11px] text-slate-500 mt-1">On Android, localhost refers to the phone itself. Use a reachable HTTPS backend URL. The current Windows sidecar listens on 127.0.0.1 only, so direct PC-to-phone LAN access needs a separate, authenticated LAN mode that is not enabled yet.</p>
+          <p className="text-[11px] text-slate-500 mt-1">On Android, localhost is the phone. For same-Wi-Fi testing, run the PC's N.O.I.R. Mobile LAN backend and use http://PC-IP:8001 with a restricted device key. Use a private HTTPS mesh connection (such as Tailscale) away from home. Never use the HTTP LAN mode on public Wi-Fi.</p>
         </div>
         <div>
           <label className="text-xs font-semibold text-slate-300 block mb-1 flex items-center space-x-1.5"><Key className="w-3.5 h-3.5 text-purple-400" /><span>Scoped Device API Key</span></label>
@@ -49,6 +66,18 @@ export const SettingsView: React.FC = () => {
           <p className="text-[11px] text-slate-500 mt-1">Keys are stored on this device. Do not share them or commit them to source control.</p>
         </div>
         <button onClick={handleSave} className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-xs transition-colors ${saved ? "bg-emerald-600 text-white" : "bg-purple-600 hover:bg-purple-500 text-white"}`}>{saved && <CheckCircle className="w-3.5 h-3.5" />}{saved ? "Settings Applied ✓" : "Save Configuration"}</button>
+      </div>
+      <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div><h3 className="text-sm font-semibold text-slate-100">Mobile connection & diagnostics</h3><p className="text-[11px] text-slate-400 mt-1">Create a restricted key for your Android device and check the PC backend.</p></div>
+          <button onClick={runDiagnostics} disabled={checkingDiagnostics} className="px-3 py-2 rounded-lg bg-cyan-700 text-white text-xs disabled:opacity-50">{checkingDiagnostics ? "Checking…" : "Check backend"}</button>
+        </div>
+        {diagnosticError && <p className="text-xs text-rose-300">{diagnosticError}</p>}
+        {diagnostics && <div className="text-xs text-slate-300 space-y-1"><p>Backend: {diagnostics.backend?.status || diagnostics.status || "Responding"}</p><p>Ollama: {diagnostics.ollama?.reachable ? "Reachable" : "Not reachable"} · {diagnostics.ollama?.configured_model || diagnostics.ollama?.model || "model not reported"}</p><p>ElevenLabs key: {diagnostics.voice?.elevenlabs_configured ? "Configured" : "Not configured"}</p></div>}
+        <button onClick={createMobileKey} disabled={generatingMobileKey} className="px-3 py-2 rounded-lg bg-purple-600 text-white text-xs disabled:opacity-50">{generatingMobileKey ? "Creating key…" : "Create Android device key"}</button>
+        {mobileKeyError && <p className="text-xs text-rose-300">{mobileKeyError}</p>}
+        {generatedMobileKey && <div className="space-y-2"><p className="text-[11px] text-emerald-300">One-time key created and placed in the API key field below. Save settings, then enter the same key on your phone. Keep it private.</p><code className="block break-all rounded bg-black/40 p-2 text-[11px] text-cyan-200">{generatedMobileKey}</code></div>}
+        {diagnostics && <p className="text-[11px] text-slate-500">This diagnostic checks the backend you are currently connected to. It does not test Android network reachability.</p>}
       </div>
       <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-4">
         <div>
