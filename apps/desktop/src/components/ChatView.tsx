@@ -68,7 +68,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    audioSourceRef.current=null;
    const selectedEngine=api.getVoiceEngine();
    const blob=await api.synthesizeObsidianVoice(text);
-   setVoiceEngineLabel(selectedEngine==="elevenlabs"?"ELEVENLABS CLOUD":"LOCAL NEURAL");
+   setVoiceEngineLabel(selectedEngine==="elevenlabs"?"ELEVENLABS CLOUD":selectedEngine==="fish_audio"?"FISH AUDIO CLOUD":"LOCAL NEURAL");
    await resumed;
    const decoded=await context.decodeAudioData(await blob.arrayBuffer());
    const source=context.createBufferSource();
