@@ -1,9 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
-<defs><radialGradient id="p" cx="0" cy="0" r="1" gradientTransform="matrix(110 110 -110 110 85 58)" gradientUnits="userSpaceOnUse"><stop stop-color="#B8F6FF"/><stop offset=".28" stop-color="#258DFF"/><stop offset=".7" stop-color="#292C83"/><stop offset="1" stop-color="#070B18"/></radialGradient><linearGradient id="r" x1="20" x2="236" y1="65" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#69E8FF"/><stop offset=".55" stop-color="#477EFF"/><stop offset="1" stop-color="#B18AFF"/></linearGradient></defs>
-<circle cx="128" cy="128" r="76" fill="url(#p)" stroke="#7AEAFF" stroke-opacity=".8" stroke-width="2"/>
-<path d="M55 120c33-27 112-38 151-8M62 155c39 18 91 14 132-8" stroke="#9DEEFF" stroke-opacity=".55" stroke-width="2"/>
-<ellipse cx="128" cy="128" rx="116" ry="43" stroke="url(#r)" stroke-width="5" transform="rotate(-25 128 128)"/>
-<ellipse cx="128" cy="128" rx="101" ry="31" stroke="#8A8BFF" stroke-opacity=".55" stroke-width="1.5" transform="rotate(34 128 128)"/>
-<circle cx="211" cy="80" r="7" fill="#C5F9FF"/><circle cx="44" cy="171" r="4" fill="#A58AFF"/>
-<path d="M128 92v72m-22-50h44" stroke="#E3FBFF" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="noir-ribbon" x1="48" y1="44" x2="206" y2="211" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F7FCFF"/>
+      <stop offset=".38" stop-color="#63D8FF"/>
+      <stop offset=".72" stop-color="#477BFF"/>
+      <stop offset="1" stop-color="#C17BFF"/>
+    </linearGradient>
+    <linearGradient id="noir-fold" x1="78" y1="150" x2="178" y2="206" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1B8FFF"/>
+      <stop offset="1" stop-color="#A45BFF"/>
+    </linearGradient>
+    <filter id="noir-glow" x="15" y="15" width="226" height="226" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+  <path d="M53 202V72c0-17 20-25 32-13l91 91V54h29v130c0 17-20 25-32 13L82 106v96H53Z" fill="url(#noir-ribbon)" filter="url(#noir-glow)"/>
+  <path d="m82 106 91 91c10 10 25 6 30-5l-29-42-92-91c-12-12-29-4-29 13v34Z" fill="url(#noir-fold)" opacity=".88"/>
+  <path d="M185 35c0 13 7 20 20 20-13 0-20 7-20 20 0-13-7-20-20-20 13 0 20-7 20-20Z" fill="#F7FCFF"/>
 </svg>
