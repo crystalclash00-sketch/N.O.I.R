@@ -52,6 +52,6 @@ The same-Wi-Fi quick-connect mode uses HTTP on a trusted private LAN. A device w
 - Chat and voice requests are handled by the connected PC backend; local Ollama runs on the PC, not on the phone.
 - ElevenLabs requires `ELEVENLABS_API_KEY` on the backend PC. The Android app never needs that provider secret.
 - The PC must be powered on, connected to the network, and running the mobile backend process.
-- Android microphone permissions, speech recognition availability, streamed audio playback, background behavior, and visual layout must still be checked on a real phone.
+- Android uses the Web Speech API when available; otherwise it records a short microphone clip and sends it to the PC for local Whisper transcription. The first launcher run offers to install the optional speech extra (`python -m pip install -e ".[speech]"`). The Whisper model downloads on first use. Microphone permissions, audio playback, background behavior, and visual layout still need real-phone testing.
 - A phone-only offline AI backend, always-on background assistant, and native floating overlay are not included in this build.
 - Debug APKs are for testing. Do not treat them as production-signed releases.
