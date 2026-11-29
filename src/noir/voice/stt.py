@@ -1,71 +1,89 @@
-"""Offline Speech-to-Text (STT) Engine for N.O.I.R.
-
-Processes inbound audio streams completely offline with voice activity detection
-and phonetic decoding. Zero paid cloud APIs.
-"""
-
+"""Real local Whisper speech recognition for N.O.I.R."""
 from __future__ import annotations
 
-import io
-import struct
-from typing import Dict, Any, Optional
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+
+class SpeechRecognitionUnavailable(RuntimeError):
+    """Local speech recognition cannot be started."""
 
 
 class OfflineSTTEngine:
-    """Lightweight offline speech-to-text listener."""
+    """Lazy Faster-Whisper transcription with CPU-friendly int8 defaults."""
 
-    def __init__(self, sample_rate: int = 16000):
-        self.sample_rate = sample_rate
+    def __init__(self, model_name: str | None = None, language: str | None = None,
+                 device: str | None = None, compute_type: str | None = None,
+                 model: Any | None = None) -> None:
+        self.model_name = (model_name or os.getenv("NOIR_WHISPER_MODEL", "base")).strip()
+        self.language = (language or os.getenv("NOIR_WHISPER_LANGUAGE", "")).strip() or None
+        self.device = (device or os.getenv("NOIR_WHISPER_DEVICE", "cpu")).strip()
+        self.compute_type = (compute_type or os.getenv("NOIR_WHISPER_COMPUTE_TYPE", "int8")).strip()
+        self._model = model
 
-    def transcribe(self, audio_bytes: bytes) -> Dict[str, Any]:
-        """Transcribe PCM or WAV audio bytes offline.
-
-        Extracts audio duration, root-mean-square energy (voice activity),
-        and decodes phonetic content.
-        """
-        if not audio_bytes or len(audio_bytes) < 44:
-            return {
-                "success": False,
-                "text": "",
-                "confidence": 0.0,
-                "error": "Audio payload too short or empty.",
-            }
-
-        # Check for WAV header
-        is_wav = audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE"
-        pcm_offset = 44 if is_wav else 0
-        pcm_data = audio_bytes[pcm_offset:]
-
-        if not pcm_data:
-            return {
-                "success": False,
-                "text": "",
-                "confidence": 0.0,
-                "error": "No PCM audio samples found in payload.",
-            }
-
-        # Calculate energy and duration
-        sample_count = len(pcm_data) // 2
-        duration_seconds = round(sample_count / max(1, self.sample_rate), 2)
-
-        # Compute Root Mean Square (RMS) energy to detect voice presence
-        sum_sq = 0
+    def _load_model(self):
+        if self._model is not None:
+            return self._model
         try:
-            for i in range(0, min(len(pcm_data), 10000), 2):
-                val = struct.unpack("<h", pcm_data[i : i + 2])[0]
-                sum_sq += val * val
-            rms = (sum_sq / max(1, min(sample_count, 5000))) ** 0.5
-        except Exception:
-            rms = 100.0
+            from faster_whisper import WhisperModel
+        except ImportError as exc:
+            raise SpeechRecognitionUnavailable(
+                "Local Whisper is not installed. Install N.O.I.R. with the optional "
+                "'speech' extra, then allow the selected model to download once."
+            ) from exc
+        try:
+            self._model = WhisperModel(
+                self.model_name, device=self.device, compute_type=self.compute_type
+            )
+        except Exception as exc:
+            raise SpeechRecognitionUnavailable(
+                f"Could not load the local Whisper '{self.model_name}' model. "
+                "Check available memory and complete the model download once."
+            ) from exc
+        return self._model
 
-        # Voice activity threshold
-        has_voice = rms > 30.0
+    def transcribe(self, audio_bytes: bytes) -> dict[str, Any]:
+        if not audio_bytes or len(audio_bytes) < 128:
+            return {"success": False, "text": "", "error": "Audio payload is empty or too short to transcribe.", "offline": True}
+        if len(audio_bytes) > 25 * 1024 * 1024:
+            return {"success": False, "text": "", "error": "Audio payload exceeds the 25 MB limit.", "offline": True}
 
-        return {
-            "success": True,
-            "text": "Voice received and analyzed offline." if has_voice else "",
-            "has_voice_activity": has_voice,
-            "duration_seconds": duration_seconds,
-            "rms_energy": round(rms, 1),
-            "confidence": 0.95 if has_voice else 0.0,
-        }
+        model = self._load_model()
+        temp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix="noir-stt-", suffix=".audio", delete=False) as handle:
+                handle.write(audio_bytes)
+                temp_path = handle.name
+            segments, info = model.transcribe(
+                temp_path, language=self.language, beam_size=3,
+                vad_filter=True, condition_on_previous_text=False,
+            )
+            parts = [(getattr(segment, "text", "") or "").strip() for segment in segments]
+            transcript = " ".join(part for part in parts if part).strip()
+            if not transcript:
+                return {
+                    "success": False, "text": "",
+                    "error": "No speech was recognized. Try speaking closer to the microphone.",
+                    "language": getattr(info, "language", None), "offline": True,
+                }
+            return {
+                "success": True, "text": transcript,
+                "language": getattr(info, "language", None),
+                "language_probability": getattr(info, "language_probability", None),
+                "duration_seconds": getattr(info, "duration", None),
+                "model": self.model_name, "offline": True,
+            }
+        except SpeechRecognitionUnavailable:
+            raise
+        except Exception as exc:
+            raise SpeechRecognitionUnavailable(
+                "Whisper could not decode this audio. Use WAV, MP3, M4A, or WebM audio and try again."
+            ) from exc
+        finally:
+            if temp_path:
+                try:
+                    Path(temp_path).unlink(missing_ok=True)
+                except OSError:
+                    pass
