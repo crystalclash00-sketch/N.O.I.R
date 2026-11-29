@@ -104,7 +104,7 @@ class ObsidianVoiceEngine:
             from kokoro_onnx import Kokoro
         except ImportError as exc:
             raise VoiceModelUnavailable(
-                "The local neural voice runtime is not installed. Install N.O.I.R. with the 'voice' extra."
+                "The local neural voice runtime is not installed. Reinstall N.O.I.R. with its standard project dependencies."
             ) from exc
         model, voices = self._assets()
         try:
