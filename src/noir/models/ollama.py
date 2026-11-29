@@ -73,28 +73,26 @@ class OllamaEngine(BaseInferenceEngine):
                 return self._stream_generate(payload)
 
             res = await self._client.post("/api/generate", json=payload)
-            if res.status_code == 200:
-                data = res.json()
-                self.memory_guard.register_loaded_model(target_model, required_ram)
-                return GenerationResponse(
-                    text=data.get("response", ""),
-                    model=target_model,
-                    tokens_generated=data.get("eval_count", 0),
-                    finish_reason="stop",
-                )
-        except Exception:
-            pass
-
-        # Offline fallback simulation if local daemon is not running
-        fallback_text = (
-            f"[N.O.I.R. Local Core (Offline Standby)] Instruction received: '{prompt[:100]}...'. "
-            "Host Ollama daemon connection is currently offline. Standby mode active."
-        )
-        return GenerationResponse(
-            text=fallback_text,
-            model=target_model,
-            finish_reason="offline_fallback",
-        )
+            res.raise_for_status()
+            data = res.json()
+            self.memory_guard.register_loaded_model(target_model, required_ram)
+            answer = data.get("response", "")
+            if not isinstance(answer, str) or not answer.strip():
+                raise RuntimeError("Ollama returned an empty response.")
+            return GenerationResponse(
+                text=answer,
+                model=target_model,
+                tokens_generated=data.get("eval_count", 0),
+                finish_reason="stop",
+            )
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(
+                f"Ollama returned HTTP {exc.response.status_code}. Confirm that the model '{target_model}' is installed."
+            ) from exc
+        except httpx.RequestError as exc:
+            raise RuntimeError(
+                f"Cannot reach Ollama at {self.host}. Start Ollama and confirm that '{target_model}' is installed."
+            ) from exc
 
     async def _stream_generate(self, payload: dict) -> AsyncIterator[str]:
         """Stream actual Ollama token chunks; surface failures instead of faking output."""
@@ -141,23 +139,24 @@ class OllamaEngine(BaseInferenceEngine):
 
         try:
             res = await self._client.post("/api/chat", json=payload)
-            if res.status_code == 200:
-                data = res.json()
-                return GenerationResponse(
-                    text=data.get("message", {}).get("content", ""),
-                    model=target_model,
-                    tokens_generated=data.get("eval_count", 0),
-                )
-        except Exception:
-            pass
-
-        # Fallback chat response
-        last_msg = messages[-1].content if messages else ""
-        return GenerationResponse(
-            text=f"[N.O.I.R. Local Core] Chat response to: '{last_msg}'. Sovereign local execution active.",
-            model=target_model,
-            finish_reason="offline_fallback",
-        )
+            res.raise_for_status()
+            data = res.json()
+            answer = data.get("message", {}).get("content", "")
+            if not isinstance(answer, str) or not answer.strip():
+                raise RuntimeError("Ollama returned an empty chat response.")
+            return GenerationResponse(
+                text=answer,
+                model=target_model,
+                tokens_generated=data.get("eval_count", 0),
+            )
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(
+                f"Ollama returned HTTP {exc.response.status_code}. Confirm that the model '{target_model}' is installed."
+            ) from exc
+        except httpx.RequestError as exc:
+            raise RuntimeError(
+                f"Cannot reach Ollama at {self.host}. Start Ollama and confirm that '{target_model}' is installed."
+            ) from exc
 
     async def unload(self, model: str) -> bool:
         """Instruct Ollama to evict model from RAM immediately (keep_alive=0)."""
