@@ -15,8 +15,8 @@ class FakeKokoro:
 
     def create(self, text, voice, speed, lang, **kwargs):
         assert text == "System operational."
-        assert np.allclose(voice, np.array([0.65, 0.35]))
-        assert speed == 0.96
+        assert voice == "am_onyx"
+        assert speed == 0.92
         assert lang == "en-us"
         assert kwargs["continuous"] is True
         return [0.0, 0.2, -0.2, 0.1] * 100, 24000
