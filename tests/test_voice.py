@@ -138,3 +138,51 @@ def test_offline_stt_reports_missing_optional_dependency(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", blocked)
     with pytest.raises(SpeechRecognitionUnavailable, match="optional 'speech' extra"):
         OfflineSTTEngine()._load_model()
+
+
+@pytest.mark.asyncio
+async def test_elevenlabs_stream_yields_audio_chunks_and_uses_flash_model(monkeypatch):
+    from noir.voice.elevenlabs import ElevenLabsVoiceEngine
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    monkeypatch.delenv("ELEVENLABS_VOICE_ID", raising=False)
+    monkeypatch.delenv("ELEVENLABS_MODEL", raising=False)
+
+    class FakeResponse:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def raise_for_status(self):
+            return None
+
+        async def aiter_bytes(self):
+            yield b"mp3-first"
+            yield b"mp3-second"
+
+    class FakeAsyncClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def stream(self, method, url, **kwargs):
+            assert method == "POST"
+            assert url.endswith("/text-to-speech/6WwXjDDEMyNmFG95zycZ/stream")
+            assert kwargs["headers"]["xi-api-key"] == "test-key"
+            assert kwargs["json"]["model_id"] == "eleven_flash_v2_5"
+            assert kwargs["json"]["text"] == "Hello N.O.I.R."
+            return FakeResponse()
+
+    monkeypatch.setattr("noir.voice.elevenlabs.httpx.AsyncClient", FakeAsyncClient)
+    engine = ElevenLabsVoiceEngine()
+    chunks = [chunk async for chunk in engine.stream(" Hello   N.O.I.R. ")]
+    assert chunks == [b"mp3-first", b"mp3-second"]
+    assert engine.voice_id == "6WwXjDDEMyNmFG95zycZ"
+    assert engine.model_id == "eleven_flash_v2_5"
