@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from noir.voice.engine import DEFAULT_SPEED, DEFAULT_VOICE, get_voice_engine, VoiceModelUnavailable
 from noir.voice.elevenlabs import ElevenLabsVoiceEngine, ElevenLabsUnavailable
+from noir.voice.fish_audio import FishAudioVoiceEngine, FishAudioUnavailable
 from noir.voice.stt import OfflineSTTEngine
 
 router = APIRouter()
@@ -16,8 +17,9 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
     voice: str = DEFAULT_VOICE
     speed: float = Field(default=DEFAULT_SPEED, ge=0.80, le=1.20)
-    engine: str = Field(default="elevenlabs", pattern="^(local|elevenlabs)$")
+    engine: str = Field(default="elevenlabs", pattern="^(local|elevenlabs|fish_audio)$")
     consent_external: bool = False
+    fish_voice_id: str | None = Field(default=None, max_length=128)
 
 
 def _require_scope(request: Request, scope: str) -> None:
@@ -41,6 +43,7 @@ async def get_voice_identity(request: Request):
             "default_voice_id": "6WwXjDDEMyNmFG95zycZ",
             "voice_id_env": "ELEVENLABS_VOICE_ID",
         },
+        "fish_audio": FishAudioVoiceEngine().get_info(),
         "zero_paid_api": False,
         "memory_independent": True,
     }
@@ -71,6 +74,22 @@ async def synthesize_speech(req: SynthesizeRequest, request: Request):
                 "X-Voice-Engine": "ElevenLabs",
             },
         )
+
+    if req.engine == "fish_audio":
+        if not req.consent_external:
+            raise HTTPException(status_code=400, detail="Fish Audio sends the text being spoken to an external service. Set consent_external=true to use it.")
+        try:
+            engine = FishAudioVoiceEngine(voice_id=req.fish_voice_id, speed=req.speed)
+            audio_bytes = await run_in_threadpool(engine.synthesize, req.text)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FishAudioUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return Response(content=audio_bytes, media_type="audio/mpeg", headers={
+            "Content-Disposition": 'inline; filename="noir-fish-audio.mp3"',
+            "X-Voice-Identity": "N.O.I.R. Obsidian",
+            "X-Voice-Engine": "Fish Audio",
+        })
 
     try:
         engine = get_voice_engine(req.voice, req.speed)
