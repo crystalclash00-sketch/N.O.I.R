@@ -12,7 +12,7 @@ to launch the backend:
 | OpenAI / ChatGPT API | `OPENAI_API_KEY` | `gpt-4.1-mini` |
 | Anthropic Claude API | `ANTHROPIC_API_KEY` | `claude-sonnet-4-20250514` |
 | xAI Grok API | `XAI_API_KEY` | `grok-3-mini` |
-| DeepSeek API | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| DeepSeek API | `DEEPSEEK_API_KEY` | `deepseek-chat` |\n| ElevenLabs speech | `ELEVENLABS_API_KEY` | `eleven_multilingual_v2` |
 
 Optional model overrides use `NOIR_GEMINI_MODEL`, `NOIR_OPENAI_MODEL`,
 `NOIR_CLAUDE_MODEL`, `NOIR_GROK_MODEL`, and `NOIR_DEEPSEEK_MODEL`.
