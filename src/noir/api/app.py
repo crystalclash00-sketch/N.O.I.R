@@ -32,7 +32,7 @@ def create_app(config: NoirConfig | None = None, db: Database | None = None) -> 
     # 1. CORS Middleware
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cfg.api.cors_origins + ["*"],
+        allow_origins=cfg.api.cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

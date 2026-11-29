@@ -34,9 +34,13 @@ dependencies = [
     "filelock>=3.13.0",
     "tomli-w>=1.0.0",
     "starlette>=0.36.0",
+    "kokoro-onnx>=0.6.0",
 ]
 
 [project.optional-dependencies]
+speech = [
+    "faster-whisper>=1.1.0",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",

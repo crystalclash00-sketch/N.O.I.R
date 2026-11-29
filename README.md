@@ -1,7 +1,7 @@
 # N.O.I.R.
 ## Neural Orchestration, Intelligence & Response
 ### Autonomous Hybrid Multi-Agent AI Ecosystem
-**Independent Identity • First-Party Permanent API • Zero Paid AI APIs • Original Neural Voice • Windows + Android**
+**Independent Identity • First-Party Permanent API • Local-First Intelligence • Eldrin Streaming Voice • Windows + Android**
 
 ---
 
@@ -10,10 +10,10 @@
 **N.O.I.R.** is a complete, independent, autonomous multimodal personal AI ecosystem. It unifies advanced AI reasoning, autonomous task orchestration, persistent long-term memory, academic research coaching, software architecture, personal secretary workflows, and computer automation into one cohesive architecture.
 
 N.O.I.R. is built with absolute adherence to the **Zero-Paid-API Doctrine**:
-- **Zero Third-Party AI Subscriptions:** No OpenAI, Claude, Gemini, or DeepSeek paid keys required.
-- **Local-First Sovereignty:** Runs primary intelligence on quantized open-source models (Ollama / llama.cpp) directly on host hardware.
+- **Local-First, No Mandatory AI Subscription:** N.O.I.R. defaults to local Ollama and works without hosted-provider credentials. Optional Gemini, OpenAI, Claude, Grok, and DeepSeek API adapters can be enabled with owner-supplied credentials and explicit per-request consent.
+- **Local-First Sovereignty:** Runs primary intelligence on quantized open-source models (Ollama / llama.cpp) directly on host hardware. Hosted providers are optional and never silently selected.
 - **First-Party Permanent API:** N.O.I.R. owns and controls its API endpoints, authentication keys, database schema, and synchronization bridges.
-- **Original Obsidian Neural Voice:** A distinctive, composed baritone identity supporting English, Bengali, and Banglish speech.
+- **Streaming Neural Voice:** ElevenLabs Eldrin uses the Flash v2.5 streaming endpoint and begins speaking completed response sentences while the model is still generating. Local Kokoro remains the offline fallback. ElevenLabs requires an owner-configured backend API key; speech text is sent to the selected provider.
 - **Desktop & Mobile Parity:** Dedicated native Windows client (Tauri v2 + React 19) and Android mobile client sharing unified state.
 
 ---
@@ -31,6 +31,8 @@ N.O.I.R. is built with absolute adherence to the **Zero-Paid-API Doctrine**:
 ## 3. Getting Started
 
 Detailed installation, hardware optimization, and deployment procedures are documented in [SETUP_NOIR.md](SETUP_NOIR.md).
+
+The upstream licence review, architecture choices, and phased integration plan are documented in [UPSTREAM_INTEGRATION_AND_ROADMAP.md](docs/UPSTREAM_INTEGRATION_AND_ROADMAP.md).
 
 ### Quick CLI Usage
 ```bash

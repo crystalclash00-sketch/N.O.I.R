@@ -127,7 +127,14 @@ def memory_api_client(tmp_path: Path):
     }
 
 
-def test_memory_api_endpoints(memory_api_client):
+def test_memory_api_endpoints(memory_api_client, monkeypatch):
+    from noir.router.cognitive_router import CognitiveRouter
+    from noir.models.base import GenerationResponse
+
+    async def fake_route(self, prompt, **kwargs):
+        return GenerationResponse(text="Your morning routine is at 6:30 AM.", model="test-model")
+
+    monkeypatch.setattr(CognitiveRouter, "route", fake_route)
     client = memory_api_client["client"]
     headers = {"Authorization": f"Bearer {memory_api_client['admin_key']}"}
 

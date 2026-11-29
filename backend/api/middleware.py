@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Optional
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -13,14 +12,13 @@ from backend.auth.manager import AuthManager
 # Endpoints exempt from mandatory authentication
 PUBLIC_PREFIXES = (
     "/api/v1/health",
-    "/api/v1/chat",       # Allow unauthenticated chat from localhost desktop/app
     "/api/docs",
     "/api/redoc",
     "/api/openapi.json",
 )
 
-# Source addresses always treated as first-party (loopback / Tauri / Capacitor)
-TRUSTED_ORIGINS = {
+# TCP peers always treated as first-party when they are truly loopback.
+TRUSTED_LOOPBACK_HOSTS = {
     "127.0.0.1",
     "localhost",
     "::1",
@@ -42,20 +40,17 @@ class FirstPartyAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         # 2. Allow public health, doc, and chat endpoints
-        if any(path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
+        if path in PUBLIC_PREFIXES:
             return await call_next(request)
 
         # 3. Treat requests from loopback/localhost as first-party (desktop app,
         #    Tauri WebView on Windows, dev server) — set owner identity & full scopes
         client_host = request.client.host if request.client else ""
-        origin = request.headers.get("origin", "")
-        is_local = (
-            client_host in TRUSTED_ORIGINS
-            or origin in ("tauri://localhost", "http://tauri.localhost",
-                          "http://localhost", "http://localhost:5173",
-                          "http://localhost:1420", "capacitor://localhost",
-                          "http://localhost:8000")
-        )
+        # Origin is browser-controlled metadata and can be spoofed by any client.
+        # Only an actual loopback TCP peer receives implicit owner privileges.
+        # Remote Android/LAN clients must present a scoped device API key even
+        # when their WebView Origin is capacitor://localhost.
+        is_local = client_host in TRUSTED_LOOPBACK_HOSTS
         if is_local:
             # Grant owner identity; still validate key if provided
             auth_header = request.headers.get("Authorization", "")

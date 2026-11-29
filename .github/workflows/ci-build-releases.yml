@@ -49,25 +49,85 @@ jobs:
       - name: Setup Rust & Cargo
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Package local Python backend as a Windows sidecar
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pyinstaller
+          pyinstaller --noconfirm --clean --onefile --name noir-backend --paths src --collect-submodules noir --collect-submodules backend --collect-all kokoro_onnx --collect-all onnxruntime backend/desktop_sidecar.py
+          New-Item -ItemType Directory -Force -Path "apps/desktop/src-tauri/binaries" | Out-Null
+          $sidecar = "apps/desktop/src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe"
+          Copy-Item "dist/noir-backend.exe" $sidecar
+          if (-not (Test-Path $sidecar) -or (Get-Item $sidecar).Length -lt 1MB) {
+            throw "The packaged N.O.I.R. backend sidecar is missing or unexpectedly small: $sidecar"
+          }
+
+      - name: Smoke-test packaged Windows backend sidecar
+        shell: pwsh
+        run: |
+          $sidecar = "apps/desktop/src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe"
+          $port = 18765
+          $process = Start-Process -FilePath $sidecar -ArgumentList @("--host", "127.0.0.1", "--port", "$port") -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              if ($process.HasExited) { throw "N.O.I.R. backend sidecar exited during startup (code $($process.ExitCode))." }
+              try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/health" -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw "Packaged N.O.I.R. backend did not answer its health endpoint within 45 seconds." }
+            Write-Host "Packaged backend health endpoint returned HTTP 200."
+          } finally {
+            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
+
       - name: Build Web Frontend
         working-directory: apps/desktop
         run: |
           npm install
           npm run build
 
-      - name: Build Tauri Desktop Native Binary
+      - name: Build Tauri Desktop Native Binary (include Windows backend sidecar)
         working-directory: apps/desktop
         run: |
-          npx tauri build
+          if (!(Test-Path "src-tauri/tauri.windows.conf.json")) { throw "Windows Tauri sidecar config is missing." }
+          if (!(Test-Path "src-tauri/binaries/noir-backend-x86_64-pc-windows-msvc.exe")) { throw "Windows backend sidecar was not packaged." }
+          npx tauri build --config src-tauri/tauri.windows.conf.json
 
-      - name: Upload Windows Desktop Artifacts
+      - name: Package unsigned Windows CI builds with SHA-256 checksums
+        shell: pwsh
+        run: |
+          $root = "apps/desktop/src-tauri/target/release"
+          $out = "dist/noir-windows-unsigned-ci"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $files = Get-ChildItem -Path $root -Recurse -File | Where-Object {
+            $_.Extension -in @(".msi", ".exe") -and $_.FullName -match "\\bundle\\(msi|nsis)\\"
+          }
+          if (-not $files) { throw "No Windows MSI/NSIS installer was produced." }
+          foreach ($file in $files) { Copy-Item $file.FullName $out }
+          @"
+          N.O.I.R. Windows CI package
+          STATUS: UNSIGNED TEST BUILD — NOT A TRUSTED PUBLIC RELEASE
+          These files are built by GitHub Actions but are not Authenticode-signed.
+          Windows SmartScreen may warn because publisher identity and reputation are absent.
+          Do not bypass security warnings. Wait for a signed public release.
+          "@ | Set-Content -Encoding utf8 "$out/INSTALL-STATUS.txt"
+          Get-ChildItem $out -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } |
+            ForEach-Object {
+              $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+              "$hash  $($_.Name)"
+            } | Set-Content -Encoding ascii "$out/SHA256SUMS.txt"
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/noir-windows-unsigned-ci.zip" -Force
+
+      - name: Upload Windows Desktop CI Package
         uses: actions/upload-artifact@v4
         with:
-          name: noir-windows-desktop
-          path: |
-            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
-            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
-            apps/desktop/src-tauri/target/release/*.exe
+          name: noir-windows-unsigned-ci
+          path: dist/noir-windows-unsigned-ci.zip
+          if-no-files-found: error
+          retention-days: 14
 
   build-android-apk:
     name: Build Android Mobile APK (Capacitor v6)
@@ -139,8 +199,26 @@ jobs:
           chmod +x gradlew || true
           ./gradlew assembleDebug || gradle assembleDebug
 
-      - name: Upload Android APK Artifact
+      - name: Package debug APK with SHA-256 checksum and status
+        run: |
+          mkdir -p dist/noir-android-debug-ci
+          APK=$(find apps/mobile/android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f | head -n 1)
+          test -n "$APK" || { echo "No debug APK was produced"; exit 1; }
+          cp "$APK" dist/noir-android-debug-ci/N.O.I.R-debug.apk
+          cat > dist/noir-android-debug-ci/INSTALL-STATUS.txt <<'EOF'
+          N.O.I.R. Android CI package
+          STATUS: DEBUG APK — NOT A PRODUCTION RELEASE
+          This APK is built for testing and is not signed with a production release key.
+          Android may warn about installing apps from outside the Play Store.
+          Do not disable Play Protect. Wait for an appropriately signed and verified release.
+          EOF
+          cd dist/noir-android-debug-ci
+          sha256sum N.O.I.R-debug.apk > SHA256SUMS.txt
+
+      - name: Upload Android Debug CI Package
         uses: actions/upload-artifact@v4
         with:
-          name: noir-android-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: noir-android-debug-ci
+          path: dist/noir-android-debug-ci/*
+          if-no-files-found: error
+          retention-days: 14

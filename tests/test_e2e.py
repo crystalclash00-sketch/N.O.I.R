@@ -8,13 +8,30 @@ from backend.auth.manager import AuthManager
 from noir.api.app import create_app
 from noir.core.compliance import ZeroPaidAuditor
 from noir.voice.identity import OBSIDIAN_VOICE
+from backend.api.v1 import routes_voice
+from noir.voice.audio_fx import create_wav_header
+from noir.router.cognitive_router import CognitiveRouter
+from noir.models.base import GenerationResponse
 
 
-def test_complete_e2e_lifecycle(tmp_path: Path):
+def test_complete_e2e_lifecycle(tmp_path: Path, monkeypatch):
     """Verify all 10 core subsystems interact seamlessly in an unbroken workflow."""
     test_db_path = tmp_path / "e2e_integration.sqlite3"
     db = Database(db_path=test_db_path)
     db.initialize()
+
+    # Keep the end-to-end suite deterministic and offline: neural model behavior is
+    # covered by the dedicated adapter tests, while this verifies API routing/audio.
+    class FakeVoiceEngine:
+        def synthesize(self, text: str) -> bytes:
+            return create_wav_header(b"\x00\x00" * 600, sample_rate=24000)
+
+    monkeypatch.setattr(routes_voice, "get_voice_engine", lambda voice="am_onyx", speed=0.94: FakeVoiceEngine())
+
+    async def fake_route(self, prompt, **kwargs):
+        return GenerationResponse(text="E2E inference response.", model="test-model")
+
+    monkeypatch.setattr(CognitiveRouter, "route", fake_route)
     app = create_app(db=db)
     client = TestClient(app)
 
@@ -110,7 +127,7 @@ def test_complete_e2e_lifecycle(tmp_path: Path):
     # 9. Original Neural Obsidian Voice Synthesis
     res_voice = client.post(
         "/api/v1/voice/synthesize",
-        json={"text": "All N.O.I.R. subsystems operating within baseline parameters."},
+        json={"text": "All N.O.I.R. subsystems operating within baseline parameters.", "engine": "local"},
         headers=headers,
     )
     assert res_voice.status_code == 200

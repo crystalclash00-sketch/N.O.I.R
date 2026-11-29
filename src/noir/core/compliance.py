@@ -21,7 +21,7 @@ FORBIDDEN_PATTERNS = [
     (r"cohere\.Client\(", "Mandatory Cohere commercial SDK detected"),
     (r"sk-[a-zA-Z0-9]{32,}", "Hardcoded OpenAI style secret key detected"),
     (r"stripe\.Subscription\.create", "Commercial subscription / automatic billing detected"),
-    (r"https://api\.openai\.com/v1", "Hardcoded paid cloud AI endpoint detected (use local router)"),
+    (r"(?:https://api\.(?:openai\.com|x\.ai|deepseek\.com)/v1|https://api\.anthropic\.com/v1|https://generativelanguage\.googleapis\.com/v1beta)", "Cloud AI endpoint must be centralized in the consent-gated provider gateway"),
 ]
 
 # Excluded paths from audit (git, venv, cache)
@@ -37,7 +37,7 @@ EXCLUDED_DIRS = {
 
 
 class ZeroPaidAuditor:
-    """Scans repository source files to verify compliance with Zero Paid API rules."""
+    """Verify no mandatory paid API, embedded secret, or scattered cloud endpoint exists."""
 
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root.resolve()
@@ -65,7 +65,12 @@ class ZeroPaidAuditor:
                 scanned_files += 1
                 try:
                     text = p.read_text(encoding="utf-8", errors="ignore")
+                    relative_path = p.relative_to(self.repo_root).as_posix()
                     for pattern, desc in FORBIDDEN_PATTERNS:
+                        # Explicitly authorized hosted providers are permitted only
+                        # in the single gateway, which requires per-request consent.
+                        if relative_path == "src/noir/providers/gateway.py" and "Cloud AI endpoint" in desc:
+                            continue
                         matches = re.finditer(pattern, text)
                         for m in matches:
                             violations.append({
@@ -80,7 +85,7 @@ class ZeroPaidAuditor:
 
         return {
             "compliant": is_compliant,
-            "policy": "N.O.I.R. Absolute Zero-Paid AI APIs Policy",
+            "policy": "N.O.I.R. Local-First, No-Mandatory-Paid-API Policy",
             "scanned_files": scanned_files,
             "violations_count": len(violations),
             "violations": violations,

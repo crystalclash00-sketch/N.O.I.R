@@ -17,6 +17,7 @@ from backend.api.v1.routes_secretary import router as secretary_router
 from backend.api.v1.routes_study import router as study_router
 from backend.api.v1.routes_tools import router as tools_router
 from backend.api.v1.routes_voice import router as voice_router
+from backend.api.v1.routes_skills import router as skills_router
 
 v1_router = APIRouter(prefix="/api/v1")
 
@@ -33,5 +34,6 @@ v1_router.include_router(secretary_router, tags=["Personal Secretary & Daily Age
 v1_router.include_router(study_router, tags=["HSC Science Study Management"])
 v1_router.include_router(tools_router, tags=["Autonomous System Tools & Sandbox"])
 v1_router.include_router(voice_router, tags=["N.O.I.R. Obsidian Voice Identity"])
+v1_router.include_router(skills_router, tags=["Agent Skills"])
 
 __all__ = ["v1_router"]

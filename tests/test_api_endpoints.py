@@ -77,7 +77,14 @@ def test_auth_protection(api_client):
     assert res.json()["system"] == "N.O.I.R."
 
 
-def test_chat_endpoint_with_scopes(api_client):
+def test_chat_endpoint_with_scopes(api_client, monkeypatch):
+    from noir.router.cognitive_router import CognitiveRouter
+    from noir.models.base import GenerationResponse
+
+    async def fake_route(self, prompt, **kwargs):
+        return GenerationResponse(text="Instruction received and processed.", model="test-model")
+
+    monkeypatch.setattr(CognitiveRouter, "route", fake_route)
     client = api_client["client"]
 
     # 1. Chat with valid chat scope

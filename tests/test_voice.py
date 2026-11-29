@@ -1,140 +1,188 @@
-"""Unit and Integration Tests for N.O.I.R. Obsidian Voice Identity & Engines."""
-
-import struct
+"""Tests for N.O.I.R. voice identity and neural TTS adapter."""
+import io
+import wave
 import pytest
-from starlette.testclient import TestClient
+import numpy as np
 
-from backend.db.database import Database
-from backend.auth.manager import AuthManager
-from noir.api.app import create_app
-from noir.voice.identity import OBSIDIAN_VOICE, ObsidianAcousticProfile
-from noir.voice.audio_fx import ObsidianDSPFilter, create_wav_header
-from noir.voice.engine import ObsidianVoiceEngine
-from noir.voice.stt import OfflineSTTEngine
-from noir.voice.pipeline import VoicePipeline
+from noir.voice.identity import OBSIDIAN_VOICE
+from noir.voice.engine import ObsidianVoiceEngine, VoiceModelUnavailable
+from noir.voice.fish_audio import FishAudioVoiceEngine, FishAudioUnavailable
+import httpx
 
 
-@pytest.fixture
-def temp_db(tmp_path):
-    db_file = tmp_path / "test_voice.sqlite3"
-    db = Database(db_path=db_file)
-    db.initialize()
-    return db
+class FakeKokoro:
+    def get_voice_style(self, voice):
+        assert voice in {"am_michael", "bm_george"}
+        return np.array([1.0, 0.0]) if voice == "am_michael" else np.array([0.0, 1.0])
+
+    def create(self, text, voice, speed, lang, **kwargs):
+        assert text == "System operational."
+        assert voice == "am_onyx"
+        assert speed == 0.92
+        assert lang == "en-us"
+        assert kwargs["continuous"] is True
+        return [0.0, 0.2, -0.2, 0.1] * 100, 24000
 
 
 def test_obsidian_voice_identity_profile():
-    assert OBSIDIAN_VOICE.identity_name == "N.O.I.R. Obsidian Voice"
-    assert "Baritone" in OBSIDIAN_VOICE.vocal_archetype
-    assert OBSIDIAN_VOICE.pitch_semitones < 0.0  # Deepened baritone
+    assert OBSIDIAN_VOICE.identity_name == "N.O.I.R. Obsidian"
+    assert "low-register" in OBSIDIAN_VOICE.vocal_archetype
     assert OBSIDIAN_VOICE.sample_rate_hz == 24000
     assert OBSIDIAN_VOICE.bit_depth == 16
 
 
-def test_obsidian_dsp_filter():
-    dsp = ObsidianDSPFilter(profile=OBSIDIAN_VOICE)
-    # 0.5s of 100 Hz test tone at 24kHz
-    samples = [0.5 * (1.0 if (i % 240 < 120) else -1.0) for i in range(12000)]
-
-    filtered = dsp.apply_obsidian_dsp(samples)
-    assert len(filtered) == 12000
-    # Samples should remain within -1.0 and 1.0 after compression
-    assert all(-1.0 <= s <= 1.0 for s in filtered)
-
-    wav_bytes = dsp.render_pcm16_wav(samples)
-    assert wav_bytes.startswith(b"RIFF")
-    assert b"WAVE" in wav_bytes[:16]
-    # Header 44 bytes + 12000 samples * 2 bytes = 24044 bytes
-    assert len(wav_bytes) == 44 + (12000 * 2)
+def test_neural_tts_adapter_outputs_valid_wav():
+    engine = ObsidianVoiceEngine(kokoro=FakeKokoro())
+    audio = engine.synthesize("System operational.")
+    assert audio.startswith(b"RIFF")
+    with wave.open(io.BytesIO(audio), "rb") as wav:
+        assert wav.getnchannels() == 1
+        assert wav.getframerate() == 24000
+        assert wav.getsampwidth() == 2
+        assert wav.getnframes() == 400
 
 
-def test_obsidian_voice_engine():
-    engine = ObsidianVoiceEngine()
-    text = "Neural Orchestration, Intelligence & Response"
-    wav_bytes = engine.synthesize(text)
-
-    assert wav_bytes.startswith(b"RIFF")
-    assert len(wav_bytes) > 1000
-    # Verify metadata info
-    info = engine.get_info()
-    assert info["zero_paid_api"] is True
-    assert "Obsidian" in info["engine"]
+def test_voice_rejects_unsupported_voice_and_speed():
+    with pytest.raises(ValueError):
+        ObsidianVoiceEngine(voice="unknown")
+    with pytest.raises(ValueError):
+        ObsidianVoiceEngine(speed=1.5)
 
 
-def test_offline_stt_engine():
-    stt = OfflineSTTEngine(sample_rate=16000)
-
-    # 1. Empty payload
-    bad_res = stt.transcribe(b"")
-    assert bad_res["success"] is False
-
-    # 2. Simulated WAV with voice energy
-    pcm = bytearray()
-    for i in range(16000):  # 1 second
-        val = int(2000 * (1 if i % 100 < 50 else -1))
-        pcm.extend(struct.pack("<h", val))
-    sim_wav = create_wav_header(bytes(pcm), sample_rate=16000)
-
-    res = stt.transcribe(sim_wav)
-    assert res["success"] is True
-    assert res["duration_seconds"] == 1.0
-    assert res["has_voice_activity"] is True
-    assert res["rms_energy"] > 0
+def test_bengali_uses_explicit_fallback_instead_of_fake_pronunciation():
+    engine = ObsidianVoiceEngine(kokoro=FakeKokoro())
+    with pytest.raises(VoiceModelUnavailable, match="Bengali script"):
+        engine.synthesize("বাংলায় কথা বলো")
 
 
-def test_voice_pipeline_decoupled():
-    pipeline = VoicePipeline()
-
-    # Create 0.5s test tone
-    pcm = bytearray()
-    for i in range(8000):
-        val = int(1500 * (1 if i % 80 < 40 else -1))
-        pcm.extend(struct.pack("<h", val))
-    sim_wav = create_wav_header(bytes(pcm), sample_rate=16000)
-
-    turn = pipeline.process_voice_turn(sim_wav)
-    assert turn["audio_wav_bytes"] > 0
-    assert turn["audio_data"].startswith(b"RIFF")
-    # Strict compliance with Requirement 13
-    assert turn["memory_coupled"] is False
+def test_empty_and_oversized_text_are_rejected():
+    engine = ObsidianVoiceEngine(kokoro=FakeKokoro())
+    with pytest.raises(ValueError):
+        engine.synthesize("   ")
+    with pytest.raises(ValueError):
+        engine.synthesize("x" * 6001)
 
 
-def test_voice_api_endpoints(temp_db):
-    auth_mgr = AuthManager(db=temp_db)
-    owner = auth_mgr.get_owner()
-    raw_key = auth_mgr.create_api_key(
-        user_id=owner["user_id"],
-        name="Voice Key",
-        scopes=["voice:synthesize", "voice:transcribe"],
-    )["api_key"]
 
-    app = create_app(db=temp_db)
-    client = TestClient(app)
-    headers = {"Authorization": f"Bearer {raw_key}"}
+def test_fish_audio_tts_uses_authorized_configured_voice(monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "test-key")
+    monkeypatch.setenv("FISH_AUDIO_VOICE_ID", "voice-model-123")
+    def handler(request):
+        assert request.url.path == "/v1/tts"
+        assert request.headers["Authorization"] == "Bearer test-key"
+        assert request.headers["model"] == "s2.1-pro-free"
+        payload = __import__("json").loads(request.content)
+        assert payload["reference_id"] == "voice-model-123"
+        assert payload["text"] == "Hello N.O.I.R."
+        return httpx.Response(200, content=b"fake-mp3")
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    audio = FishAudioVoiceEngine(client=client).synthesize(" Hello   N.O.I.R. ")
+    assert audio == b"fake-mp3"
 
-    # 1. Voice Identity endpoint
-    res_id = client.get("/api/v1/voice/identity", headers=headers)
-    assert res_id.status_code == 200
-    data = res_id.json()
-    assert data["identity"] == "N.O.I.R. Obsidian Voice"
-    assert data["zero_paid_api"] is True
-    assert data["memory_independent"] is True
 
-    # 2. Synthesize endpoint
-    res_synth = client.post(
-        "/api/v1/voice/synthesize",
-        json={"text": "System operational."},
-        headers=headers,
-    )
-    assert res_synth.status_code == 200
-    assert res_synth.headers["content-type"] == "audio/wav"
-    assert res_synth.headers["x-voice-identity"] == "N.O.I.R. Obsidian Voice"
-    assert res_synth.content.startswith(b"RIFF")
+def test_fish_audio_requires_key_and_voice_id(monkeypatch):
+    monkeypatch.delenv("FISH_API_KEY", raising=False)
+    monkeypatch.delenv("FISH_AUDIO_VOICE_ID", raising=False)
+    with pytest.raises(FishAudioUnavailable, match="FISH_API_KEY"):
+        FishAudioVoiceEngine().synthesize("Hello")
+    monkeypatch.setenv("FISH_API_KEY", "test-key")
+    with pytest.raises(FishAudioUnavailable, match="FISH_AUDIO_VOICE_ID"):
+        FishAudioVoiceEngine().synthesize("Hello")
 
-    # 3. Transcribe endpoint
-    res_trans = client.post(
-        "/api/v1/voice/transcribe",
-        content=res_synth.content,
-        headers={**headers, "Content-Type": "audio/wav"},
-    )
-    assert res_trans.status_code == 200
-    assert res_trans.json()["success"] is True
+
+def test_fish_audio_rejects_invalid_text_and_speed(monkeypatch):
+    monkeypatch.setenv("FISH_API_KEY", "test-key")
+    monkeypatch.setenv("FISH_AUDIO_VOICE_ID", "voice-model-123")
+    with pytest.raises(ValueError):
+        FishAudioVoiceEngine(speed=1.5)
+    with pytest.raises(ValueError):
+        FishAudioVoiceEngine().synthesize("   ")
+
+
+def test_offline_stt_uses_real_model_and_returns_transcript():
+    from types import SimpleNamespace
+    from noir.voice.stt import OfflineSTTEngine
+
+    class FakeWhisper:
+        def transcribe(self, path, **kwargs):
+            assert __import__("pathlib").Path(path).read_bytes() == b"x" * 256
+            assert kwargs["vad_filter"] is True
+            return iter([
+                SimpleNamespace(text=" Hello"),
+                SimpleNamespace(text="N.O.I.R."),
+            ]), SimpleNamespace(language="en", language_probability=0.99, duration=1.4)
+
+    result = OfflineSTTEngine(model=FakeWhisper()).transcribe(b"x" * 256)
+    assert result["success"] is True
+    assert result["text"] == "Hello N.O.I.R."
+    assert result["language"] == "en"
+    assert result["offline"] is True
+
+
+def test_offline_stt_rejects_empty_and_oversized_audio():
+    from noir.voice.stt import OfflineSTTEngine
+    engine = OfflineSTTEngine(model=object())
+    assert engine.transcribe(b"")["success"] is False
+    assert "25 MB" in engine.transcribe(b"x" * (25 * 1024 * 1024 + 1))["error"]
+
+
+def test_offline_stt_reports_missing_optional_dependency(monkeypatch):
+    import builtins
+    from noir.voice.stt import OfflineSTTEngine, SpeechRecognitionUnavailable
+
+    original_import = builtins.__import__
+    def blocked(name, *args, **kwargs):
+        if name == "faster_whisper":
+            raise ImportError("not installed")
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", blocked)
+    with pytest.raises(SpeechRecognitionUnavailable, match="optional 'speech' extra"):
+        OfflineSTTEngine()._load_model()
+
+
+@pytest.mark.asyncio
+async def test_elevenlabs_stream_yields_audio_chunks_and_uses_flash_model(monkeypatch):
+    from noir.voice.elevenlabs import ElevenLabsVoiceEngine
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    monkeypatch.delenv("ELEVENLABS_VOICE_ID", raising=False)
+    monkeypatch.delenv("ELEVENLABS_MODEL", raising=False)
+
+    class FakeResponse:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def raise_for_status(self):
+            return None
+
+        async def aiter_bytes(self):
+            yield b"mp3-first"
+            yield b"mp3-second"
+
+    class FakeAsyncClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def stream(self, method, url, **kwargs):
+            assert method == "POST"
+            assert url.endswith("/text-to-speech/6WwXjDDEMyNmFG95zycZ/stream")
+            assert kwargs["headers"]["xi-api-key"] == "test-key"
+            assert kwargs["json"]["model_id"] == "eleven_flash_v2_5"
+            assert kwargs["json"]["text"] == "Hello N.O.I.R."
+            return FakeResponse()
+
+    monkeypatch.setattr("noir.voice.elevenlabs.httpx.AsyncClient", FakeAsyncClient)
+    engine = ElevenLabsVoiceEngine()
+    chunks = [chunk async for chunk in engine.stream(" Hello   N.O.I.R. ")]
+    assert chunks == [b"mp3-first", b"mp3-second"]
+    assert engine.voice_id == "6WwXjDDEMyNmFG95zycZ"
+    assert engine.model_id == "eleven_flash_v2_5"
