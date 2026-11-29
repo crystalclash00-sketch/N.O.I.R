@@ -11,6 +11,16 @@ export const SettingsView: React.FC = () => {
   const [voiceEngine, setVoiceEngine] = useState(api.getVoiceEngine());
   const [voiceSpeed, setVoiceSpeed] = useState(api.getVoiceSpeed());
   const [provider, setProvider] = useState(api.getProvider());
+  const [diagnostics, setDiagnostics] = useState<any>(null);
+  const [checkingDiagnostics, setCheckingDiagnostics] = useState(false);
+  const [diagnosticError, setDiagnosticError] = useState("");
+  const runDiagnostics = async () => {
+    setCheckingDiagnostics(true);
+    setDiagnosticError("");
+    try { setDiagnostics(await api.getDiagnostics()); }
+    catch (error) { setDiagnosticError(error instanceof Error ? error.message : "Backend diagnostics failed."); }
+    finally { setCheckingDiagnostics(false); }
+  };
   const handleSave = () => {
     api.setBaseUrl(url);
     api.setApiKey(apiKey);
