@@ -44,6 +44,7 @@ const STORAGE_KEY = "noir_api_key";
 const STORAGE_KEY_VOICE = "noir_voice_id";
 const STORAGE_KEY_VOICE_SPEED = "noir_voice_speed";
 const STORAGE_KEY_VOICE_ENGINE = "noir_voice_engine";
+const STORAGE_KEY_VOICE_ENGINE_MIGRATION = "noir_voice_engine_eldrin_migrated";
 const STORAGE_KEY_PROVIDER = "noir_ai_provider";
 // Set VITE_NOIR_API_BASE_URL at build time for hosted/mobile deployments.
 // localhost is only valid when the backend runs on the same computer.
@@ -103,7 +104,18 @@ export class NoirApiClient {
     return this.request(`${this.baseUrl}/api/v1/providers`, { headers: this.headers() });
   }
 
-  getVoiceEngine(): string { return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "elevenlabs"); }
+  getVoiceEngine(): string {
+    try {
+      if (localStorage.getItem(STORAGE_KEY_VOICE_ENGINE_MIGRATION) !== "1") {
+        const previous = localStorage.getItem(STORAGE_KEY_VOICE_ENGINE);
+        // The owner explicitly requested Eldrin as the new default. Preserve a
+        // different cloud provider, but migrate the old local default once.
+        if (!previous || previous === "local") localStorage.setItem(STORAGE_KEY_VOICE_ENGINE, "elevenlabs");
+        localStorage.setItem(STORAGE_KEY_VOICE_ENGINE_MIGRATION, "1");
+      }
+    } catch { /* restricted storage: use the in-memory default */ }
+    return loadFromStorage(STORAGE_KEY_VOICE_ENGINE, "elevenlabs");
+  }
   setVoiceEngine(engine: string): void {
     if (!["local", "elevenlabs", "fish_audio"].includes(engine)) throw new Error("Unsupported N.O.I.R. voice engine.");
     try { localStorage.setItem(STORAGE_KEY_VOICE_ENGINE, engine); } catch { /* sandboxed */ }
