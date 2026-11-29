@@ -8,6 +8,13 @@ from fastapi import APIRouter, Request, HTTPException
 router = APIRouter()
 
 
+@router.get("/providers")
+async def list_providers():
+    """List supported providers and configuration state without exposing keys."""
+    from noir.providers.gateway import provider_status
+    return {"providers": provider_status()}
+
+
 class ModelActionRequest(BaseModel):
     model_name: str
 
