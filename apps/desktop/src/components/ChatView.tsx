@@ -25,10 +25,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
  const recognitionRef=useRef<any>(null);
  const audioContextRef=useRef<AudioContext|null>(null);
  const audioSourceRef=useRef<AudioBufferSourceNode|null>(null);
+ const audioElementRef=useRef<HTMLAudioElement|null>(null);
+ const speechAbortRef=useRef<AbortController|null>(null);
+ const speechEpochRef=useRef(0);
+ const elevenLabsUnavailableRef=useRef(false);
 
  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages,loading]);
  useEffect(()=>{let active=true;api.getSkills().then(r=>{if(active)setSkills(r.skills);}).catch(()=>{});return()=>{active=false;};},[]);
- useEffect(()=>()=>{recognitionRef.current?.stop?.();window.speechSynthesis?.cancel();try{audioSourceRef.current?.stop();}catch{};void audioContextRef.current?.close();},[]);
+ useEffect(()=>()=>{recognitionRef.current?.stop?.();window.speechSynthesis?.cancel();speechAbortRef.current?.abort();audioElementRef.current?.pause();try{audioSourceRef.current?.stop();}catch{};void audioContextRef.current?.close();},[]);
 
  const speakWithDeviceVoice=(text:string)=>new Promise<void>((resolve,reject)=>{
   const synth=window.speechSynthesis;
@@ -56,6 +60,85 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
   synth.speak(utterance);
  });
 
+
+ const playElevenLabsStream=async(text:string)=>{
+  const controller=new AbortController();
+  speechAbortRef.current=controller;
+  const response=await api.streamObsidianVoice(text,api.getVoiceSpeed(),controller.signal);
+  const mediaSourceSupported=typeof MediaSource!=="undefined"&&MediaSource.isTypeSupported("audio/mpeg");
+  const audio=new Audio();
+  audio.preload="auto";
+  audioElementRef.current=audio;
+  let objectUrl="";
+  if(mediaSourceSupported){
+   const mediaSource=new MediaSource();
+   objectUrl=URL.createObjectURL(mediaSource);
+   audio.src=objectUrl;
+   await new Promise<void>((resolve,reject)=>{
+    let settled=false;
+    const finish=(error?:Error)=>{
+     if(settled)return;
+     settled=true;
+     audio.onended=null;
+     audio.onerror=null;
+     controller.signal.removeEventListener("abort",onAbort);
+     if(error)reject(error);else resolve();
+    };
+    const onAbort=()=>finish(new Error("Speech playback stopped."));
+    audio.onended=()=>finish();
+    audio.onerror=()=>finish(new Error("The streamed audio could not be decoded by this device."));
+    controller.signal.addEventListener("abort",onAbort,{once:true});
+    mediaSource.addEventListener("sourceopen",async()=>{
+     try{
+      const sourceBuffer=mediaSource.addSourceBuffer("audio/mpeg");
+      const reader=response.body!.getReader();
+      let started=false;
+      const appendChunk=(chunk:Uint8Array)=>new Promise<void>((res,rej)=>{
+       const onUpdate=()=>{sourceBuffer.removeEventListener("updateend",onUpdate);sourceBuffer.removeEventListener("error",onError);res();};
+       const onError=()=>{sourceBuffer.removeEventListener("updateend",onUpdate);sourceBuffer.removeEventListener("error",onError);rej(new Error("Audio buffer append failed."));};
+       sourceBuffer.addEventListener("updateend",onUpdate,{once:true});
+       sourceBuffer.addEventListener("error",onError,{once:true});
+       sourceBuffer.appendBuffer(chunk);
+      });
+      while(true){
+       const {value,done}=await reader.read();
+       if(done)break;
+       if(controller.signal.aborted)throw new Error("Speech playback stopped.");
+       if(value?.length){
+        await appendChunk(value);
+        if(!started){
+         started=true;
+         await audio.play();
+         setSpeaking(true);
+        }
+       }
+      }
+      if(!started)throw new Error("ElevenLabs returned an empty audio stream.");
+      if(mediaSource.readyState==="open"){
+       if(sourceBuffer.updating)await new Promise<void>(resolveUpdate=>sourceBuffer.addEventListener("updateend",()=>resolveUpdate(),{once:true}));
+       mediaSource.endOfStream();
+      }
+     }catch(error){finish(error instanceof Error?error:new Error("Audio streaming failed."));}
+    },{once:true});
+   });
+  }else{
+   const blob=await response.blob();
+   objectUrl=URL.createObjectURL(blob);
+   audio.src=objectUrl;
+   await new Promise<void>((resolve,reject)=>{
+    audio.onended=()=>resolve();
+    audio.onerror=()=>reject(new Error("Audio playback failed on this device."));
+    controller.signal.addEventListener("abort",()=>{audio.pause();reject(new Error("Speech playback stopped."));},{once:true});
+    void audio.play().then(()=>setSpeaking(true)).catch(reject);
+   });
+  }
+  audio.pause();
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  if(speechAbortRef.current===controller)speechAbortRef.current=null;
+  if(audioElementRef.current===audio)audioElementRef.current=null;
+  setSpeaking(false);
+ };
+
  const speak=async(text:string)=>{
   if(!voiceEnabled)return;
   try{
@@ -67,7 +150,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    try{audioSourceRef.current?.stop();}catch{}
    audioSourceRef.current=null;
    const selectedEngine=api.getVoiceEngine();
-   const blob=await api.synthesizeObsidianVoice(text);
+   if(selectedEngine==="elevenlabs"&&!elevenLabsUnavailableRef.current){
+    setVoiceEngineLabel("ELDRIN · LIVE");
+    await playElevenLabsStream(text);
+    return;
+   }
+   const blob=await api.synthesizeObsidianVoice(text,api.getVoice(),api.getVoiceSpeed(),selectedEngine==="elevenlabs"?"local":selectedEngine);
    setVoiceEngineLabel(selectedEngine==="elevenlabs"?"ELEVENLABS CLOUD":selectedEngine==="fish_audio"?"FISH AUDIO CLOUD":"LOCAL NEURAL");
    await resumed;
    const decoded=await context.decodeAudioData(await blob.arrayBuffer());
@@ -80,6 +168,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    setSpeaking(true);
   }catch(localError){
    let cloudFailure="";
+   if(api.getVoiceEngine()==="elevenlabs")elevenLabsUnavailableRef.current=true;
    if(api.getVoiceEngine()!=="local"){
     cloudFailure=localError instanceof Error?localError.message:"The selected cloud voice failed.";
     try{
@@ -118,6 +207,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
  };
 
  const stopSpeaking=()=>{
+  speechEpochRef.current+=1;
+  speechAbortRef.current?.abort();
+  speechAbortRef.current=null;
+  audioElementRef.current?.pause();
+  audioElementRef.current=null;
   try{audioSourceRef.current?.stop();}catch{}
   audioSourceRef.current=null;
   window.speechSynthesis?.cancel();
@@ -136,13 +230,32 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
   setMessages(p=>[...p,{id:`u-${Date.now()}`,role:"user",content:prompt,timestamp},{id:assistantId,role:"assistant",content:"",timestamp}]);
   setLoading(true);
   let answer="";
+  let speechBuffer="";
+  let speechChain=Promise.resolve();
+  const speechEpoch=speechEpochRef.current;
+  const queueSpeech=(segment:string)=>{
+   const clean=segment.trim();
+   if(!clean)return;
+   speechChain=speechChain.then(()=>{
+    if(speechEpoch!==speechEpochRef.current||!voiceEnabled)return;
+    return speak(clean);
+   });
+  };
   try{
    const result=await api.streamChatMessage(prompt,chunk=>{
     answer+=chunk;
     setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer}:m));
+    if(voiceEnabled&&api.getVoiceEngine()==="elevenlabs"&&!elevenLabsUnavailableRef.current){
+     speechBuffer+=chunk;
+     const sentences=speechBuffer.split(/(?<=[.!?।])\\s+/);
+     if(sentences.length>1){speechBuffer=sentences.pop()||"";sentences.forEach(queueSpeech);}
+    }
    },undefined,selectedSkill||undefined,api.getProvider());
    setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer||"The model returned an empty response.",model:result.model}:m));
-   if(answer.trim())void speak(answer);
+   if(api.getVoiceEngine()==="elevenlabs"&&voiceEnabled&&!elevenLabsUnavailableRef.current){
+    if(speechBuffer.trim())queueSpeech(speechBuffer);
+    void speechChain.catch(()=>{});
+   }else if(answer.trim())void speak(answer);
   }catch(e){
    setMessages(p=>p.filter(m=>m.id!==assistantId||m.content.length>0));
    setError(e instanceof Error?e.message:"Unable to reach N.O.I.R. services.");
