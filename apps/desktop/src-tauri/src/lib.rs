@@ -1,7 +1,47 @@
+use std::sync::Mutex;
+use tauri::{Manager, RunEvent};
+use tauri_plugin_shell::{process::CommandChild, ShellExt};
+
+struct BackendProcess(Mutex<Option<CommandChild>>);
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .run(tauri::generate_context!())
-        .expect("error while running N.O.I.R. desktop application");
+        .setup(|app| {
+            #[cfg(desktop)]
+            {
+                // The Windows installer bundles this sidecar. If another N.O.I.R.
+                // backend already owns the port, keep the UI alive and let the
+                // frontend health monitor connect to that existing instance.
+                match app.shell().sidecar("noir-backend") {
+                    Ok(command) => match command.args(["--host", "127.0.0.1", "--port", "8000"]).spawn() {
+                        Ok((_events, child)) => {
+                            app.manage(BackendProcess(Mutex::new(Some(child))));
+                        }
+                        Err(error) => {
+                            eprintln!("N.O.I.R. backend sidecar did not start: {error}");
+                        }
+                    },
+                    Err(error) => {
+                        eprintln!("N.O.I.R. backend sidecar is not bundled in this build: {error}");
+                    }
+                }
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building N.O.I.R. desktop application");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(state) = handle.try_state::<BackendProcess>() {
+                if let Ok(mut child) = state.0.lock() {
+                    if let Some(mut process) = child.take() {
+                        let _ = process.kill();
+                    }
+                }
+            }
+        }
+    });
 }
