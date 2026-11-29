@@ -5,6 +5,7 @@ import os
 
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, HTTPException, Response
+from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from noir.voice.engine import DEFAULT_SPEED, DEFAULT_VOICE, get_voice_engine, VoiceModelUnavailable
@@ -113,6 +114,33 @@ async def synthesize_speech(req: SynthesizeRequest, request: Request):
             "Content-Disposition": 'inline; filename="noir-obsidian-voice.wav"',
             "X-Voice-Identity": "N.O.I.R. Obsidian",
             "X-Voice-Engine": "Kokoro-ONNX",
+        },
+    )
+
+
+
+@router.post("/voice/synthesize/stream")
+async def stream_speech(req: SynthesizeRequest, request: Request):
+    """Stream ElevenLabs audio chunks instead of waiting for a complete MP3."""
+    _require_scope(request, "voice:synthesize")
+    if req.engine != "elevenlabs":
+        raise HTTPException(status_code=400, detail="Streaming speech is currently available for the ElevenLabs engine.")
+    if not req.consent_external:
+        raise HTTPException(
+            status_code=400,
+            detail="ElevenLabs sends the text being spoken to an external service. Set consent_external=true to use it.",
+        )
+    engine = ElevenLabsVoiceEngine(speed=req.speed)
+    if not engine.api_key:
+        raise HTTPException(status_code=503, detail="ElevenLabs is not configured on the N.O.I.R. backend host.")
+    return StreamingResponse(
+        engine.stream(req.text),
+        media_type="audio/mpeg",
+        headers={
+            "Cache-Control": "no-store, no-transform",
+            "X-Accel-Buffering": "no",
+            "X-Voice-Identity": "N.O.I.R. Eldrin",
+            "X-Voice-Engine": "ElevenLabs-Flash-Streaming",
         },
     )
 
