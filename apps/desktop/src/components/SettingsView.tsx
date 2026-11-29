@@ -8,12 +8,14 @@ export const SettingsView: React.FC = () => {
   const [saved, setSaved] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [voice, setVoice] = useState(api.getVoice());
+  const [voiceEngine, setVoiceEngine] = useState(api.getVoiceEngine());
   const [voiceSpeed, setVoiceSpeed] = useState(api.getVoiceSpeed());
   const [provider, setProvider] = useState(api.getProvider());
   const handleSave = () => {
     api.setBaseUrl(url);
     api.setApiKey(apiKey);
     api.setVoice(voice);
+    api.setVoiceEngine(voiceEngine);
     api.setVoiceSpeed(voiceSpeed);
     api.setProvider(provider);
     setSaved(true);
@@ -62,10 +64,18 @@ export const SettingsView: React.FC = () => {
       <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2"><AudioLines className="w-4 h-4 text-cyan-400" /> N.O.I.R. Voice Profile</h3>
-          <p className="text-[11px] text-slate-400 mt-1">Choose the neural speaker for this device. The same voice controls are available in both desktop and mobile apps.</p>
+          <p className="text-[11px] text-slate-400 mt-1">Choose the speech engine for this device. Local Kokoro remains the private default.</p>
         </div>
         <div>
-          <label className="text-xs font-semibold text-slate-300 block mb-1">Neural voice</label>
+          <label className="text-xs font-semibold text-slate-300 block mb-1">Speech engine</label>
+          <select value={voiceEngine} onChange={(e) => setVoiceEngine(e.target.value)} className="w-full bg-obsidian-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-slate-100">
+            <option value="local">Local Kokoro — private, no API key</option>
+            <option value="elevenlabs">ElevenLabs — cloud neural speech</option>
+          </select>
+          {voiceEngine === "elevenlabs" && <p className="text-[11px] text-amber-300 mt-1">Speech text will be sent to ElevenLabs. Configure ELEVENLABS_API_KEY on the backend host. Default voice: Eldrin; set ELEVENLABS_VOICE_ID to use a different voice available to your account.</p>}
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-slate-300 block mb-1">Local neural voice</label>
           <select value={voice} onChange={(e) => setVoice(e.target.value)} className="w-full bg-obsidian-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-slate-100">
             <option value="am_onyx">Onyx — deep, steady American male</option>
             <option value="am_michael">Michael — clear, conversational American male</option>
@@ -80,7 +90,7 @@ export const SettingsView: React.FC = () => {
           <input type="range" min="0.85" max="1.10" step="0.01" value={voiceSpeed} onChange={(e) => setVoiceSpeed(Number(e.target.value))} className="w-full accent-cyan-400" />
           <p className="text-[11px] text-slate-500 mt-1">A slightly slower pace can improve clarity and conversational rhythm.</p>
         </div>
-        <p className="text-[11px] text-slate-500">Kokoro currently synthesizes English (US) only. Bengali and other unsupported languages use the device's available speech voice. This is a real neural voice selection, not a visual-only setting.</p>
+        <p className="text-[11px] text-slate-500">Kokoro synthesizes English (US) locally. Bengali and other unsupported languages use the device voice. ElevenLabs supports multilingual synthesis subject to your account and selected voice access. Your chosen speech engine is stored on this device.</p>
       </div>
       <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 flex items-start space-x-3 text-xs text-purple-200"><Shield className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" /><div><p className="font-semibold text-purple-300">Device permission principle</p><p className="text-slate-400 mt-0.5">Microphone, screen capture, file access and device actions should be requested only when needed, clearly indicated while active, and revocable by the owner.</p></div></div>
     </div>
