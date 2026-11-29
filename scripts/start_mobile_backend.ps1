@@ -27,6 +27,20 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+python -c "import faster_whisper" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Android voice input uses local Whisper on this PC. The optional speech package is not installed." -ForegroundColor Yellow
+    $installSpeech = Read-Host "Install the speech extra now? This downloads additional Python packages. (Y/N)"
+    if ($installSpeech -match "^(Y|YES)$") {
+        python -m pip install -e ".[speech]"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Speech package installation failed. Text chat still works; Android microphone transcription will not." -ForegroundColor Red
+        }
+    } else {
+        Write-Host "Continuing without Whisper. Android text chat works; microphone transcription will be unavailable." -ForegroundColor Yellow
+    }
+}
+
 $privateProfile = $profiles | Where-Object { $_.NetworkCategory -eq "Private" } | Select-Object -First 1
 $addresses = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $privateProfile.InterfaceIndex |
     Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" -and $_.AddressState -eq "Preferred" }
