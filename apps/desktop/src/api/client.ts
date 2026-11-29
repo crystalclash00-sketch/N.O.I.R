@@ -41,6 +41,8 @@ export interface AgendaData {
 
 const STORAGE_KEY_URL = "noir_api_base_url";
 const STORAGE_KEY = "noir_api_key";
+const STORAGE_KEY_VOICE = "noir_voice_id";
+const STORAGE_KEY_VOICE_SPEED = "noir_voice_speed";
 // Set VITE_NOIR_API_BASE_URL at build time for hosted/mobile deployments.
 // localhost is only valid when the backend runs on the same computer.
 const BUILD_API_URL = (import.meta as any).env?.VITE_NOIR_API_BASE_URL as string | undefined;
@@ -87,6 +89,20 @@ export class NoirApiClient {
 
   getBaseUrl(): string { return this.baseUrl; }
   getApiKey(): string { return this.apiKey; }
+
+  getVoice(): string { return loadFromStorage(STORAGE_KEY_VOICE, "am_onyx"); }
+  setVoice(voice: string): void {
+    if (!["am_onyx", "am_michael", "bm_george"].includes(voice)) throw new Error("Unsupported N.O.I.R. voice.");
+    try { localStorage.setItem(STORAGE_KEY_VOICE, voice); } catch { /* sandboxed */ }
+  }
+  getVoiceSpeed(): number {
+    const value = Number(loadFromStorage(STORAGE_KEY_VOICE_SPEED, "0.92"));
+    return Number.isFinite(value) ? Math.min(1.1, Math.max(0.85, value)) : 0.92;
+  }
+  setVoiceSpeed(speed: number): void {
+    if (!Number.isFinite(speed) || speed < 0.85 || speed > 1.1) throw new Error("Voice speed must be between 0.85 and 1.10.");
+    try { localStorage.setItem(STORAGE_KEY_VOICE_SPEED, String(speed)); } catch { /* sandboxed */ }
+  }
 
   private headers(): HeadersInit {
     const h: Record<string, string> = {
@@ -247,14 +263,14 @@ export class NoirApiClient {
     );
   }
 
-  async synthesizeObsidianVoice(text: string): Promise<Blob> {
+  async synthesizeObsidianVoice(text: string, voice: string = this.getVoice(), speed: number = this.getVoiceSpeed()): Promise<Blob> {
     await this.waitForBackend();
     let res: Response;
     try {
       res = await fetch(`${this.baseUrl}/api/v1/voice/synthesize`, {
         method: "POST",
         headers: this.headers(),
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, voice, speed }),
       });
     } catch (e: any) {
       throw new Error(`Voice synthesis unreachable: ${e.message}`);
