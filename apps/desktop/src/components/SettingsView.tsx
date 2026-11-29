@@ -9,11 +9,13 @@ export const SettingsView: React.FC = () => {
   const [showKey, setShowKey] = useState(false);
   const [voice, setVoice] = useState(api.getVoice());
   const [voiceSpeed, setVoiceSpeed] = useState(api.getVoiceSpeed());
+  const [provider, setProvider] = useState(api.getProvider());
   const handleSave = () => {
     api.setBaseUrl(url);
     api.setApiKey(apiKey);
     api.setVoice(voice);
     api.setVoiceSpeed(voiceSpeed);
+    api.setProvider(provider);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 2500);
   };
