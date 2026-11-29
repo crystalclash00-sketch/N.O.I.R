@@ -43,6 +43,7 @@ const STORAGE_KEY_URL = "noir_api_base_url";
 const STORAGE_KEY = "noir_api_key";
 const STORAGE_KEY_VOICE = "noir_voice_id";
 const STORAGE_KEY_VOICE_SPEED = "noir_voice_speed";
+const STORAGE_KEY_PROVIDER = "noir_ai_provider";
 // Set VITE_NOIR_API_BASE_URL at build time for hosted/mobile deployments.
 // localhost is only valid when the backend runs on the same computer.
 const BUILD_API_URL = (import.meta as any).env?.VITE_NOIR_API_BASE_URL as string | undefined;
@@ -90,6 +91,16 @@ export class NoirApiClient {
 
   getBaseUrl(): string { return this.baseUrl; }
   getApiKey(): string { return this.apiKey; }
+
+  getProvider(): string { return loadFromStorage(STORAGE_KEY_PROVIDER, "local"); }
+  setProvider(provider: string): void {
+    if (!["local", "gemini", "openai", "claude", "grok", "deepseek"].includes(provider)) throw new Error("Unsupported N.O.I.R. provider.");
+    try { localStorage.setItem(STORAGE_KEY_PROVIDER, provider); } catch { /* sandboxed */ }
+  }
+
+  async getProviders(): Promise<{ providers: Array<{ id: string; name: string; configured: boolean; model?: string; availability?: string }> }> {
+    return this.request(`${this.baseUrl}/api/v1/providers`, { headers: this.headers() });
+  }
 
   getVoice(): string { return loadFromStorage(STORAGE_KEY_VOICE, "am_onyx"); }
   setVoice(voice: string): void {
@@ -191,7 +202,8 @@ export class NoirApiClient {
     prompt: string,
     onToken: (chunk: string) => void,
     context?: Record<string, any>,
-    skillId?: string
+    skillId?: string,
+    provider: string = this.getProvider()
   ): Promise<{ model?: string }> {
     await this.waitForBackend();
     let res: Response;
@@ -199,7 +211,7 @@ export class NoirApiClient {
       res = await fetch(`${this.baseUrl}/api/v1/chat`, {
         method: "POST",
         headers: this.headers(),
-        body: JSON.stringify({ prompt, context: context || {}, stream: true, skill_id: skillId || undefined }),
+        body: JSON.stringify({ prompt, context: context || {}, stream: true, skill_id: skillId || undefined, provider, consent_external: provider !== "local", google_search: provider === "gemini" }),
       });
     } catch (networkErr: any) {
       throw new Error(`N.O.I.R. backend unreachable at ${this.baseUrl}. Check that the backend is running and that this device can reach its address. (${networkErr.message})`);
@@ -208,6 +220,13 @@ export class NoirApiClient {
       let detail = res.statusText;
       try { const body = await res.json(); detail = body.detail || body.error || JSON.stringify(body); } catch { /* non-JSON response */ }
       throw new Error(`Chat stream failed (${res.status}): ${detail}`);
+    }
+    if ((res.headers.get("content-type") || "").includes("application/json")) {
+      const payload = await res.json();
+      const answer = typeof payload.response === "string" ? payload.response : "";
+      if (!res.ok) throw new Error(payload.detail || payload.error || "Provider request failed.");
+      if (answer) onToken(answer);
+      return { model: payload.model || payload.model_used };
     }
     if (!res.body) throw new Error("This device does not support streaming responses.");
     const reader = res.body.getReader();
