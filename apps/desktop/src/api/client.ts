@@ -55,7 +55,7 @@ const IS_TAURI_DESKTOP =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 const DEFAULT_BASE_URL =
-  BUILD_API_URL || (IS_TAURI_DESKTOP ? "http://127.0.0.1:8000" : "http://localhost:8000");
+  BUILD_API_URL || (IS_TAURI_DESKTOP ? "http://127.0.0.1:8000" : IS_ANDROID ? "" : "http://localhost:8000");
 
 function loadFromStorage(key: string, fallback: string): string {
   try {
@@ -147,6 +147,7 @@ export class NoirApiClient {
 
   /** Shared fetch wrapper with structured error reporting. */
   private async request<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
+    if (!this.baseUrl) throw new Error("Connect N.O.I.R. to your PC first: open Settings and enter the PC backend URL.");
     let res: Response;
     try {
       res = await fetch(input, init);
@@ -184,6 +185,7 @@ export class NoirApiClient {
 
   /** Wait briefly for the bundled desktop sidecar to finish booting. */
   async waitForBackend(timeoutMs: number = 45000): Promise<void> {
+    if (!this.baseUrl) throw new Error("Connect N.O.I.R. to your PC first: open Settings and enter the PC backend URL.");
     const deadline = Date.now() + timeoutMs;
     let lastError = "No response from the local API.";
     while (Date.now() < deadline) {
@@ -202,6 +204,13 @@ export class NoirApiClient {
         ? " The Windows app expects its bundled backend on 127.0.0.1:8000. If this persists after installing the new Windows build, the bundled sidecar may still be missing or failing during startup."
         : " Start the local N.O.I.R. backend or configure its reachable URL.";
     throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${platformHint} Waited ${Math.round(timeoutMs / 1000)} seconds. Last check: ${lastError}`);
+  }
+
+  async generateDeviceKey(name: string): Promise<any> {
+    return this.request<any>(`${this.baseUrl}/api/v1/auth/keys/generate`, {
+      method: "POST", headers: this.headers(),
+      body: JSON.stringify({ name, scopes: ["chat", "tasks:read", "tasks:write", "memory:read", "memory:write", "secretary:read", "secretary:write", "study:read", "study:write", "tools:read", "voice:synthesize", "voice:transcribe", "device:sync"], expires_in_days: 365 }),
+    });
   }
 
   async getDiagnostics(): Promise<any> {
