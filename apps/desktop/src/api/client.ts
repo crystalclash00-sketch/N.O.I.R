@@ -192,6 +192,10 @@ export class NoirApiClient {
     throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${platformHint} Waited ${Math.round(timeoutMs / 1000)} seconds. Last check: ${lastError}`);
   }
 
+  async getDiagnostics(): Promise<any> {
+    return this.request<any>(`${this.baseUrl}/api/v1/system/diagnostics`, { headers: this.headers() });
+  }
+
   async getSkills(): Promise<{ skills: SkillSummary[]; count: number }> {
     return this.request<{ skills: SkillSummary[]; count: number }>(`${this.baseUrl}/api/v1/skills`, { headers: this.headers() });
   }
