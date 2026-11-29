@@ -31,6 +31,8 @@ class ChatRequest(BaseModel):
     consent_external: bool = False
     enable_memory: bool = True
     skill_id: Optional[str] = None
+    provider: str = "local"
+    google_search: bool = False
 
 
 @router.post("/chat")
@@ -60,6 +62,28 @@ async def chat(req: ChatRequest, request: Request):
             f"[N.O.I.R. active skill: {skill.name}]\n"
             f"{skill.instructions}\n\n{effective_prompt}"
         )
+    # External providers are opt-in per request. Credentials remain on the backend.
+    if req.provider != "local":
+        if not req.consent_external:
+            raise HTTPException(status_code=403, detail="External provider use requires explicit consent_external=true.")
+        from noir.providers.gateway import ProviderUnavailable, generate as generate_external
+        try:
+            answer, model_name = await generate_external(
+                req.provider, effective_prompt, google_search=req.google_search
+            )
+        except ProviderUnavailable as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return {
+            "agent": req.agent_id,
+            "response": answer,
+            "model": model_name,
+            "model_used": model_name,
+            "provider": req.provider,
+            "finish_reason": "stop",
+            "memory_grounded": bool(grounding_context),
+            "zero_paid_api": False,
+        }
+
     cognitive_router = CognitiveRouter()
 
     if req.stream:
