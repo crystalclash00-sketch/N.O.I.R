@@ -72,7 +72,7 @@ async def chat(req: ChatRequest, request: Request):
                 raise
             except Exception as exc:
                 logger.exception("Local chat stream failed")
-                yield f"data: {json.dumps({'event': 'error', 'message': str(exc)})}\n\n"
+                yield f"data: {json.dumps({'event': 'error', 'message': 'Local inference failed. Check that Ollama is running and the selected model is installed.'})}\\n\\n"
 
         return StreamingResponse(
             event_generator(),
