@@ -44,7 +44,12 @@ const STORAGE_KEY = "noir_api_key";
 // Set VITE_NOIR_API_BASE_URL at build time for hosted/mobile deployments.
 // localhost is only valid when the backend runs on the same computer.
 const BUILD_API_URL = (import.meta as any).env?.VITE_NOIR_API_BASE_URL as string | undefined;
-const DEFAULT_BASE_URL = BUILD_API_URL || "http://localhost:8000";
+// The Windows sidecar binds explicitly to IPv4 loopback. Avoid localhost resolving
+// to ::1 on Windows while the backend is only listening on 127.0.0.1.
+const IS_TAURI_DESKTOP =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const DEFAULT_BASE_URL =
+  BUILD_API_URL || (IS_TAURI_DESKTOP ? "http://127.0.0.1:8000" : "http://localhost:8000");
 
 function loadFromStorage(key: string, fallback: string): string {
   try {
@@ -59,7 +64,14 @@ export class NoirApiClient {
   private apiKey: string;
 
   constructor(baseUrl?: string, apiKey?: string) {
-    this.baseUrl = (baseUrl || loadFromStorage(STORAGE_KEY_URL, DEFAULT_BASE_URL)).replace(/\/+$/, "");
+    let configuredUrl = (baseUrl || loadFromStorage(STORAGE_KEY_URL, DEFAULT_BASE_URL)).replace(/\/+$/, "");
+    // Migrate an older saved Windows default that used "localhost" to the exact
+    // IPv4 address used by the bundled sidecar. Preserve any custom owner URL.
+    if (IS_TAURI_DESKTOP && configuredUrl === "http://localhost:8000") {
+      configuredUrl = "http://127.0.0.1:8000";
+      try { localStorage.setItem(STORAGE_KEY_URL, configuredUrl); } catch { /* sandboxed */ }
+    }
+    this.baseUrl = configuredUrl;
     this.apiKey = apiKey || loadFromStorage(STORAGE_KEY, "");
   }
 
@@ -124,7 +136,7 @@ export class NoirApiClient {
   }
 
   /** Wait briefly for the bundled desktop sidecar to finish booting. */
-  async waitForBackend(timeoutMs: number = 18000): Promise<void> {
+  async waitForBackend(timeoutMs: number = 45000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     let lastError = "No response from the local API.";
     while (Date.now() < deadline) {
@@ -137,10 +149,12 @@ export class NoirApiClient {
       }
       await new Promise(resolve => window.setTimeout(resolve, 700));
     }
-    const androidHint = /Android/i.test(navigator.userAgent)
+    const platformHint = /Android/i.test(navigator.userAgent)
       ? " On Android, localhost is the phone itself: set the computer's reachable LAN address in Settings and keep the computer backend running."
-      : " The Windows desktop build should start its bundled backend automatically. Restart N.O.I.R.; if this continues, the sidecar may be missing or failed to start.";
-    throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${androidHint} Last check: ${lastError}`);
+      : IS_TAURI_DESKTOP
+        ? " The Windows app expects its bundled backend on 127.0.0.1:8000. If this persists after the updated installer, the sidecar may have failed to launch; check the N.O.I.R. desktop backend log."
+        : " Start the local N.O.I.R. backend or configure its reachable URL.";
+    throw new Error(`N.O.I.R. backend did not become ready at ${this.baseUrl}.${platformHint} Waited ${Math.round(timeoutMs / 1000)} seconds. Last check: ${lastError}`);
   }
 
   async getSkills(): Promise<{ skills: SkillSummary[]; count: number }> {
