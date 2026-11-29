@@ -17,10 +17,7 @@ to launch the backend:
 Optional model overrides use `NOIR_GEMINI_MODEL`, `NOIR_OPENAI_MODEL`,
 `NOIR_CLAUDE_MODEL`, `NOIR_GROK_MODEL`, and `NOIR_DEEPSEEK_MODEL`.
 
-After setting environment variables, restart N.O.I.R. Select the provider in
-Settings → Intelligence Provider. External requests require explicit user selection
-and consent; the selected provider receives the prompt and any included memory
-context. The local Ollama provider remains the default and does not require a key.
+On Windows PowerShell, for example, set a key for future sessions with:\n\n```powershell\nsetx GEMINI_API_KEY "YOUR_GEMINI_API_KEY"\n```\n\nClose and reopen N.O.I.R. after setting it. To test in the current PowerShell window only, use `$env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"` before launching the backend. Never paste a real key into GitHub source files or a chat.\n\nSelect the provider in Settings → Intelligence Provider. Selecting a hosted provider is an explicit opt-in for subsequent chat turns until you switch back to Local Ollama. The selected provider receives the prompt and any included memory context. Gemini requests ask the Gemini API to use Google Search grounding. The local Ollama provider remains the default and does not require a key.
 
 The provider readiness endpoint is `GET /api/v1/providers`. It reports whether a
 credential is configured, never the credential itself.
