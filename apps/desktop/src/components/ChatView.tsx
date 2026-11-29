@@ -250,7 +250,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
     setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer}:m));
     if(voiceEnabled&&api.getVoiceEngine()==="elevenlabs"&&!elevenLabsUnavailableRef.current){
      speechBuffer+=chunk;
-     const sentences=speechBuffer.split(/(?<=[.!?।])\\s+/);
+     const sentences=speechBuffer.split(/(?<=[.!?।])\s+/);
      if(sentences.length>1){speechBuffer=sentences.pop()||"";sentences.forEach(queueSpeech);}
     }
    },undefined,selectedSkill||undefined,api.getProvider());
