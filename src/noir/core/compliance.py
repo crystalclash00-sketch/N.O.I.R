@@ -21,7 +21,7 @@ FORBIDDEN_PATTERNS = [
     (r"cohere\.Client\(", "Mandatory Cohere commercial SDK detected"),
     (r"sk-[a-zA-Z0-9]{32,}", "Hardcoded OpenAI style secret key detected"),
     (r"stripe\.Subscription\.create", "Commercial subscription / automatic billing detected"),
-    (r"(?:https://api\\.(?:openai\\.com|x\\.ai|deepseek\\.com)/v1|https://api\\.anthropic\\.com/v1|https://generativelanguage\\.googleapis\\.com/v1beta)", "Cloud AI endpoint must be centralized in the consent-gated provider gateway"),
+    (r"(?:https://api\.(?:openai\.com|x\.ai|deepseek\.com)/v1|https://api\.anthropic\.com/v1|https://generativelanguage\.googleapis\.com/v1beta)", "Cloud AI endpoint must be centralized in the consent-gated provider gateway"),
 ]
 
 # Excluded paths from audit (git, venv, cache)
