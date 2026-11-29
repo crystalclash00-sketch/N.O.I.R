@@ -16,7 +16,7 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
     voice: str = DEFAULT_VOICE
     speed: float = Field(default=DEFAULT_SPEED, ge=0.80, le=1.20)
-    engine: str = Field(default="local", pattern="^(local|elevenlabs)$")
+    engine: str = Field(default="elevenlabs", pattern="^(local|elevenlabs)$")
     consent_external: bool = False
 
 
@@ -41,7 +41,7 @@ async def get_voice_identity(request: Request):
             "default_voice_id": "6WwXjDDEMyNmFG95zycZ",
             "voice_id_env": "ELEVENLABS_VOICE_ID",
         },
-        "zero_paid_api": True,
+        "zero_paid_api": False,
         "memory_independent": True,
     }
 
