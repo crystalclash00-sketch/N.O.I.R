@@ -40,6 +40,27 @@ export const SettingsView: React.FC = () => {
       </div>
       <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-4">
         <div>
+          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2"><Globe className="w-4 h-4 text-cyan-400" /> Intelligence Provider</h3>
+          <p className="text-[11px] text-slate-400 mt-1">Choose which model answers your next message. Gemini requests enable Google Search grounding.</p>
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-slate-300 block mb-1">Response engine</label>
+          <select value={provider} onChange={(e) => setProvider(e.target.value)} className="w-full bg-obsidian-900 border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-slate-100">
+            <option value="local">Local Ollama — private / offline</option>
+            <option value="gemini">Google Gemini + Search</option>
+            <option value="openai">ChatGPT / OpenAI API</option>
+            <option value="claude">Claude / Anthropic API</option>
+            <option value="grok">Grok / xAI API</option>
+            <option value="deepseek">DeepSeek API</option>
+            <option value="meta_muse" disabled>Meta Muse — no supported public API</option>
+            <option value="antigravity" disabled>Google Antigravity — IDE, not a model API</option>
+            <option value="claude_code" disabled>Claude Code — local developer CLI</option>
+          </select>
+        </div>
+        <p className="text-[11px] text-slate-500">Hosted providers require their own API credentials on the PC/backend host. Set GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, XAI_API_KEY, or DEEPSEEK_API_KEY in the backend environment, then restart N.O.I.R. Keys are never included in this app or committed to GitHub. Hosted requests send your prompt and included memory context to the selected provider.</p>
+      </div>
+      <div className="obsidian-glass p-5 rounded-xl border border-slate-800 space-y-4">
+        <div>
           <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2"><AudioLines className="w-4 h-4 text-cyan-400" /> N.O.I.R. Voice Profile</h3>
           <p className="text-[11px] text-slate-400 mt-1">Choose the neural speaker for this device. The same voice controls are available in both desktop and mobile apps.</p>
         </div>
