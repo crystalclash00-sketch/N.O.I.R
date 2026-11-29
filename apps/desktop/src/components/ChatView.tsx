@@ -70,6 +70,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
   audio.preload="auto";
   audioElementRef.current=audio;
   let objectUrl="";
+  try{
   if(mediaSourceSupported){
    const mediaSource=new MediaSource();
    objectUrl=URL.createObjectURL(mediaSource);
@@ -132,11 +133,13 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
     void audio.play().then(()=>setSpeaking(true)).catch(reject);
    });
   }
-  audio.pause();
-  if(objectUrl)URL.revokeObjectURL(objectUrl);
-  if(speechAbortRef.current===controller)speechAbortRef.current=null;
-  if(audioElementRef.current===audio)audioElementRef.current=null;
-  setSpeaking(false);
+  }finally{
+   audio.pause();
+   if(objectUrl)URL.revokeObjectURL(objectUrl);
+   if(speechAbortRef.current===controller)speechAbortRef.current=null;
+   if(audioElementRef.current===audio)audioElementRef.current=null;
+   setSpeaking(false);
+  }
  };
 
  const speak=async(text:string)=>{
