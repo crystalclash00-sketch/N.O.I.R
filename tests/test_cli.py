@@ -52,7 +52,14 @@ def test_cli_completions():
     assert "_noir_completion" in res_bash.output
 
 
-def test_cli_chat_single_turn():
+def test_cli_chat_single_turn(monkeypatch):
+    from noir.router.cognitive_router import CognitiveRouter
+    from noir.models.base import GenerationResponse
+
+    async def fake_route(self, prompt, **kwargs):
+        return GenerationResponse(text="All systems operational.", model="test-model")
+
+    monkeypatch.setattr(CognitiveRouter, "route", fake_route)
     runner = CliRunner()
     result = runner.invoke(main, ["chat", "Status report"])
     assert result.exit_code == 0
