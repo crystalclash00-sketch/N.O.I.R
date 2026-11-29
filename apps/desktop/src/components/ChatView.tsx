@@ -79,6 +79,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    source.start(0);
    setSpeaking(true);
   }catch(localError){
+   if(api.getVoiceEngine()==="elevenlabs"){
+    setSpeaking(false);
+    const detail=localError instanceof Error?localError.message:"Unknown ElevenLabs error";
+    setError(`N.O.I.R. ElevenLabs speech failed: ${detail}. Check the backend API key and voice access.`);
+    return;
+   }
    try{
     setVoiceEngineLabel("DEVICE VOICE");
     await speakWithDeviceVoice(text);
