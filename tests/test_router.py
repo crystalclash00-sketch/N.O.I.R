@@ -38,17 +38,29 @@ async def test_tier1_routing(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_tier2_consent_gate():
+async def test_tier2_consent_gate(monkeypatch):
     router = CognitiveRouter()
 
     # Without consent -> raises PermissionError
     with pytest.raises(PermissionError):
         await router.route("External query", user_consented_external=False, force_tier=2)
 
-    # With consent -> succeeds
-    res = await router.route("External query with my api_key='secret12345678'", user_consented_external=True, force_tier=2)
-    assert res.text != ""
-    assert "secret12345678" not in res.text  # Stripped credentials
+    # With consent, route through the configured real provider adapter.
+    monkeypatch.setenv("NOIR_DEFAULT_EXTERNAL_PROVIDER", "gemini")
+
+    async def fake_generate(provider, prompt, **kwargs):
+        assert provider == "gemini"
+        assert "secret12345678" not in prompt
+        return "Verified external response.", "gemini:test-model"
+
+    monkeypatch.setattr("noir.providers.gateway.generate", fake_generate)
+    res = await router.route(
+        "External query with my api_key='secret12345678'",
+        user_consented_external=True,
+        force_tier=2,
+    )
+    assert res.text == "Verified external response."
+    assert res.model == "gemini:test-model"
 
 
 def test_tier3_consensus_synthesis():
