@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from noir.voice.engine import DEFAULT_SPEED, DEFAULT_VOICE, get_voice_engine, VoiceModelUnavailable
 from noir.voice.elevenlabs import ElevenLabsVoiceEngine, ElevenLabsUnavailable
 from noir.voice.fish_audio import FishAudioVoiceEngine, FishAudioUnavailable
-from noir.voice.stt import OfflineSTTEngine
+from noir.voice.stt import OfflineSTTEngine, SpeechRecognitionUnavailable
 
 router = APIRouter()
 
@@ -114,7 +114,10 @@ async def synthesize_speech(req: SynthesizeRequest, request: Request):
 async def transcribe_speech(request: Request):
     _require_scope(request, "voice:transcribe")
     audio_bytes = await request.body()
-    result = OfflineSTTEngine().transcribe(audio_bytes)
+    try:
+        result = await run_in_threadpool(OfflineSTTEngine().transcribe, audio_bytes)
+    except SpeechRecognitionUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("error", "Transcription failed"))
     return result
