@@ -248,7 +248,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ online }) => {
    const result=await api.streamChatMessage(prompt,chunk=>{
     answer+=chunk;
     setMessages(p=>p.map(m=>m.id===assistantId?{...m,content:answer}:m));
-    if(voiceEnabled&&api.getVoiceEngine()==="elevenlabs"&&!elevenLabsUnavailableRef.current){
+    if(voiceEnabled&&api.getVoiceEngine()==="elevenlabs"){
      speechBuffer+=chunk;
      const sentences=speechBuffer.split(/(?<=[.!?।])\s+/);
      if(sentences.length>1){speechBuffer=sentences.pop()||"";sentences.forEach(queueSpeech);}
