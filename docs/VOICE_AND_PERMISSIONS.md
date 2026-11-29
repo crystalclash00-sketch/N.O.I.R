@@ -9,6 +9,12 @@ process environment; optional overrides are `ELEVENLABS_VOICE_ID` and
 `ELEVENLABS_MODEL`. The text being spoken is sent to ElevenLabs for synthesis.
 Account eligibility and voice access are controlled by ElevenLabs.
 
+Fish Audio is an optional alternative selected in Settings. Configure `FISH_API_KEY` and
+`FISH_AUDIO_VOICE_ID` on the backend host; choose only a voice model you are authorized
+to use. The current integration uses Fish Audio HTTP TTS and returns a complete MP3
+reply; it does not yet provide the low-latency live chunk playback used by Roamies.
+N.O.I.R. does not copy Roamies code or reuse its private voice-model identifier.
+
 The default N.O.I.R. Obsidian profile is an original weighted blend of the included
 `am_michael` and `bm_george` speaker embeddings. It is designed as a warm, composed
 baritone; it is not presented as a copy of the YouTube speaker or an ElevenLabs voice.
